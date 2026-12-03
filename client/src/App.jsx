@@ -24,6 +24,7 @@ import Leaderboard from './pages/Leaderboard.jsx';
 import Auth from './pages/Auth.jsx';
 import About from './pages/About.jsx';
 import Contact from './pages/Contact.jsx';
+import Admin from './pages/Admin.jsx';
 
 //=============================================================
 //                         COMPONENT
@@ -70,6 +71,7 @@ const App = () => {
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/admin" element={<Admin user={user} />} />
         <Route
           path="*"
           element={

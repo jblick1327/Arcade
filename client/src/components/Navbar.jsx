@@ -25,6 +25,9 @@ const LINKS = [
   { to: '/contact', label: 'Contact' },
 ];
 
+// extra link only admins see
+const ADMIN_LINKS = [{ to: '/admin', label: 'Admin' }];
+
 //=============================================================
 //                           ICONS
 //=============================================================
@@ -71,7 +74,7 @@ const Navbar = ({ user, onLogout }) => {
 
         {/* page links */}
         <ul className="rn-nav-links">
-          {LINKS.map((l) => (
+          {[...LINKS, ...(user?.role === 'admin' ? ADMIN_LINKS : [])].map((l) => (
             <li key={l.to}>
               <NavLink to={l.to} end={l.to === '/'}>
                 {l.label}

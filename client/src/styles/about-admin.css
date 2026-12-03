@@ -1,0 +1,451 @@
+/*
+  about-admin.css - styles for the About Us page and the Admin dashboard
+  Author: Reachnid Group
+  Centennial College - Fall 2026
+
+  Builds on pages.css (page-main, content-panel, panel-heading, score-table, game-button)
+  so both pages match the Games and Leaderboard pages in light and dark mode.
+*/
+
+/*=============================================================
+                         SHARED PIECES
+=============================================================*/
+
+.about-page .content-panel,
+.admin-page .content-panel {
+  margin-bottom: 22px;
+}
+
+/* row of number tiles (about facts + admin stats) */
+.about-facts,
+.admin-stats {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 22px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.about-facts li,
+.admin-stats li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 22px;
+  background: #fff;
+  border: 1px solid #e7e0f1;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(29, 16, 60, 0.045);
+}
+.about-facts strong,
+.admin-stats strong {
+  font-size: 30px;
+  line-height: 1.15;
+  color: #7041d7;
+  font-variant-numeric: tabular-nums;
+}
+.about-facts span,
+.admin-stat-label,
+.admin-stat-hint {
+  font-size: 13px;
+  color: #797189;
+}
+.admin-stat-label {
+  font-weight: 600;
+  color: #5b5270;
+}
+
+/*=============================================================
+                           ABOUT US
+=============================================================*/
+
+.about-lead {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #4a4260;
+  margin: -8px 0 22px;
+  max-width: 720px;
+}
+.about-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.about-values article {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #f6f3fb;
+}
+.about-values h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+  color: #7041d7;
+}
+.about-values p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #786e86;
+}
+
+/* team cards */
+.about-team {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.about-member {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 22px 14px;
+  border: 1px solid #e9e2f2;
+  border-radius: 15px;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.about-member:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(112, 65, 215, 0.12);
+}
+.about-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--rn-avatar-bg);
+  color: var(--rn-avatar-text);
+  box-shadow: var(--rn-avatar-glow);
+  font-size: 26px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.about-member h3 {
+  font-size: 17px;
+  margin: 0;
+}
+.about-role {
+  display: inline-block;
+  margin: 6px 0 8px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #f0eafd;
+  color: #7650ca;
+  font-size: 11px;
+  font-weight: 600;
+}
+.about-member p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #786e86;
+}
+
+/* tech stack + buttons */
+.about-stack {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.about-stack h2 {
+  font-size: 21px;
+  margin: 0 0 12px;
+}
+.about-chips {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.about-chips li {
+  padding: 7px 14px;
+  border-radius: 30px;
+  border: 1px solid #ded9eb;
+  font-size: 13px;
+  font-weight: 500;
+}
+.about-cta {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.about-cta .game-button {
+  width: auto;
+  margin: 0;
+  padding: 12px 22px;
+}
+.about-link {
+  font-weight: 600;
+  color: #7041d7;
+}
+
+/*=============================================================
+                         ADMIN DASHBOARD
+=============================================================*/
+
+.admin-banner {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #f0eafd;
+  color: #5b3fae;
+  font-size: 13px;
+}
+.admin-banner-warn {
+  background: #fff4e0;
+  color: #8a5300;
+}
+.admin-skeleton {
+  min-height: 104px;
+  background: linear-gradient(90deg, #f3effa, #ebe4f7, #f3effa) !important;
+}
+.admin-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.admin-grid .content-panel {
+  margin-bottom: 0;
+}
+
+/* users table */
+.admin-search {
+  width: 190px;
+  padding: 9px 14px;
+  border: 1px solid #ded9eb;
+  border-radius: 30px;
+  background: #f6f3fb;
+  font:
+    400 13px 'Poppins',
+    sans-serif;
+}
+.admin-notice {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: #2f7d4f;
+}
+.admin-table {
+  min-width: 560px;
+}
+.admin-table td {
+  padding: 14px 12px;
+  font-size: 14px;
+}
+.role-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: #eef0f4;
+  color: #5c6270;
+  font-size: 12px;
+  font-weight: 600;
+}
+.role-badge.is-admin {
+  background: #e8dcff;
+  color: #7041d7;
+}
+.admin-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.admin-btn {
+  padding: 6px 11px;
+  border: 1px solid #ded9eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #4a4260;
+  font:
+    600 12px 'Poppins',
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.admin-btn:hover {
+  background: #f0eafd;
+  border-color: #cbb9fb;
+  color: #7041d7;
+}
+.admin-btn-danger {
+  color: #b42318;
+}
+.admin-btn-danger:hover {
+  background: #fdecea;
+  border-color: #f3b8b2;
+  color: #b42318;
+}
+.admin-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* games list */
+.admin-games {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.admin-games li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #ece7f3;
+}
+.admin-games li:last-child {
+  border-bottom: none;
+}
+.admin-game-art {
+  width: 52px;
+  height: 39px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  object-fit: cover;
+  font-size: 18px;
+}
+.admin-game-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.admin-game-info a {
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-game-info span,
+.admin-game-top span {
+  font-size: 12px;
+  color: #797189;
+}
+.admin-game-top {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+.admin-game-top strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* locked page for non-admins */
+.admin-locked {
+  max-width: 460px;
+  margin: 40px auto;
+  text-align: center;
+}
+.admin-locked h1 {
+  margin: 0 0 8px;
+}
+.admin-locked p {
+  color: #797189;
+  margin: 0 0 20px;
+}
+
+/*=============================================================
+                           DARK MODE
+=============================================================*/
+
+html[data-theme='dark'] .about-facts li,
+html[data-theme='dark'] .admin-stats li,
+html[data-theme='dark'] .about-member,
+html[data-theme='dark'] .admin-btn {
+  background: #252038;
+  border-color: #39304f;
+}
+html[data-theme='dark'] .about-values article,
+html[data-theme='dark'] .admin-search {
+  background: #2e2742;
+  border-color: #49405e;
+  color: #fff;
+}
+html[data-theme='dark'] .about-facts strong,
+html[data-theme='dark'] .admin-stats strong,
+html[data-theme='dark'] .about-values h3,
+html[data-theme='dark'] .about-link {
+  color: #c4a6ff;
+}
+html[data-theme='dark'] .about-lead,
+html[data-theme='dark'] .about-facts span,
+html[data-theme='dark'] .about-values p,
+html[data-theme='dark'] .about-member p,
+html[data-theme='dark'] .admin-stat-label,
+html[data-theme='dark'] .admin-stat-hint,
+html[data-theme='dark'] .admin-game-info span,
+html[data-theme='dark'] .admin-game-top span,
+html[data-theme='dark'] .admin-locked p,
+html[data-theme='dark'] .admin-btn {
+  color: #b5a9cc;
+}
+html[data-theme='dark'] .about-role,
+html[data-theme='dark'] .role-badge.is-admin,
+html[data-theme='dark'] .admin-banner {
+  background: #332944;
+  color: #cbb5f5;
+}
+html[data-theme='dark'] .role-badge {
+  background: #2e2a3a;
+  color: #b9b3c6;
+}
+html[data-theme='dark'] .admin-banner-warn {
+  background: #3a2e17;
+  color: #f2c879;
+}
+html[data-theme='dark'] .about-chips li {
+  border-color: #49405e;
+}
+html[data-theme='dark'] .admin-games li {
+  border-color: #3b3450;
+}
+html[data-theme='dark'] .admin-skeleton {
+  background: linear-gradient(90deg, #2a2440, #322a4a, #2a2440) !important;
+}
+html[data-theme='dark'] .admin-btn:hover {
+  background: #332944;
+  color: #cbb5f5;
+}
+html[data-theme='dark'] .admin-btn-danger,
+html[data-theme='dark'] .admin-btn-danger:hover {
+  color: #ff8a80;
+}
+html[data-theme='dark'] .admin-notice {
+  color: #7fd6a2;
+}
+
+/*=============================================================
+                         SMALL SCREENS
+=============================================================*/
+
+@media (max-width: 960px) {
+  .about-team {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .admin-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 700px) {
+  .about-facts,
+  .admin-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .about-values {
+    grid-template-columns: 1fr;
+  }
+  .about-team {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-search {
+    width: 100%;
+  }
+}
