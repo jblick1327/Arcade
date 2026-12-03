@@ -1,1 +1,44 @@
-{"name":"reachnid-ui","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"vite --host 0.0.0.0","build":"vite","preview":"vite preview --host 0.0.0.0"},"devDependencies":{"vite":"^6.3.5"}}
+{
+  "name": "arcade",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n server,client \"node --watch server/server.js\" \"vite\"",
+    "dev:local": "concurrently -k -n server,client \"node --watch server/server.js --memory-db\" \"vite\"",
+    "build": "vite build",
+    "start": "node server/server.js",
+    "test": "npm run test:platform && npm run test:games",
+    "test:platform": "node --test \"server/**/*.test.js\"",
+    "test:games": "node --test \"games/*/tests/*.cjs\"",
+    "test:smoke": "node --test server/smoke.js",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "connect-mongo": "^5.1.0",
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "express-session": "^1.18.0",
+    "mongoose": "^8.5.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.5"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^8.2.2",
+    "mongodb-memory-server-core": "^11.4.0",
+    "prettier": "^3.10.1",
+    "vite": "^8.3.7"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "config": {
+    "mongodbMemoryServer": {
+      "downloadDir": "node_modules/.cache/mongodb-memory-server"
+    }
+  }
+}

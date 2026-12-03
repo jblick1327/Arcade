@@ -1,3 +1,12 @@
+/*
+  snake.css - styles for the Snake game page
+  Author: Reachnid Group
+  Centennial College - Fall 2026
+*/
+
+/*=============================================================
+                          BASE STYLES
+=============================================================*/
 
 :root {
   font-family: Arial, sans-serif;
@@ -24,6 +33,10 @@ h1 {
   color: #7338e8;
 }
 
+/*=============================================================
+                        SCORE & BOARD
+=============================================================*/
+
 .scoreboard {
   display: flex;
   justify-content: space-between;
@@ -41,6 +54,10 @@ h1 {
   border: 3px solid #7338e8;
   border-radius: 8px;
 }
+
+/*=============================================================
+                           CONTROLS
+=============================================================*/
 
 .controls {
   display: flex;
@@ -64,4 +81,10 @@ button:hover {
 
 a {
   color: #7338e8;
+}
+
+/* who is playing */
+.player {
+  color: #6b6585;
+  font-size: 14px;
 }
