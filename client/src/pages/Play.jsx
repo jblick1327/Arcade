@@ -11,12 +11,13 @@
 //=============================================================
 
 // import react hooks & the router
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 // import the API helper & the SDK bridge
 import { api } from '../utils/api.js';
 import { attachBridge } from '../utils/bridge.js';
+import { latestRequest, startPolling } from '../utils/requests.js';
 
 //=============================================================
 //                          SETTINGS
@@ -87,7 +88,15 @@ function CopyInvite() {
 //=============================================================
 
 // the game page - `user` is the signed-in user, or null for guests
+// A new route or identity owns a new set of requests. Old async handlers
+// must not update the new page or navigate it after a response arrives.
 const Play = ({ user }) => {
+  const { slug } = useParams();
+  const [params] = useSearchParams();
+  return <PlaySession key={JSON.stringify([slug, params.get('match'), user?.id, params.get('dev')])} user={user} />;
+};
+
+const PlaySession = ({ user }) => {
   const { slug } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -105,19 +114,40 @@ const Play = ({ user }) => {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const iframeRef = useRef(null);
+  const active = useRef(false);
+  const boardRequests = useRef(null);
+  if (!boardRequests.current) boardRequests.current = latestRequest();
+  const lobbyPoll = useRef(null);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      boardRequests.current.invalidate();
+    };
+  }, []);
+
+  const acceptMatch = useCallback((next) => {
+    if (!active.current || next?.id !== matchId) return;
+    setMatch((current) => !current || next.version >= current.version ? next : current);
+  }, [matchId]);
 
   //=============================================================
   //                        DATA LOADING
   //=============================================================
 
   useEffect(() => {
-    setGame(null);
-    api('GET', `/games/${slug}`).then((r) => setGame(r.status === 200 ? r.data : false));
+    let current = true;
+    api('GET', `/games/${slug}`).then((r) => {
+      if (current && active.current) setGame(r.status === 200 ? r.data : false);
+    });
+    return () => { current = false; };
   }, [slug]);
 
   const loadBoard = useCallback(async () => {
+    if (!active.current) return;
+    const current = boardRequests.current.begin();
     const r = await api('GET', `/games/${slug}/leaderboard?limit=${LEADERBOARD_SIZE}`);
-    if (r.status === 200) setBoard(r.data);
+    if (active.current && current() && r.status === 200) setBoard(r.data);
   }, [slug]);
 
   useEffect(() => {
@@ -140,24 +170,28 @@ const Play = ({ user }) => {
       user,
       matchId,
       onScore: loadBoard,
-      onMatch: setMatch,
+      onMatch: acceptMatch,
     });
-  }, [game, slug, user?.id, matchId, loadBoard, reloadCount]);
+  }, [game, slug, user?.id, matchId, loadBoard, reloadCount, acceptMatch]);
 
   const isMatchGame = game && game.mode === 'match';
 
-  const loadLobby = useCallback(async () => {
-    const r = await api('GET', `/games/${slug}/matches`);
-    if (r.status === 200) setLobby(r.data);
-  }, [slug]);
+  const loadLobby = useCallback(() => lobbyPoll.current?.refresh(), []);
 
-  // keep the lobby fresh while it is on screen
+  // Keep the lobby fresh without overlapping requests or polling hidden tabs.
   useEffect(() => {
     if (!isMatchGame || matchId) return undefined;
-    loadLobby();
-    const t = setInterval(loadLobby, LOBBY_POLL_MS);
-    return () => clearInterval(t);
-  }, [isMatchGame, matchId, loadLobby, user?.id]);
+    const poll = startPolling({
+      request: () => api('GET', `/games/${slug}/matches`),
+      onResult: (data) => { if (active.current) setLobby(data); },
+      interval: LOBBY_POLL_MS,
+    });
+    lobbyPoll.current = poll;
+    return () => {
+      poll.stop();
+      lobbyPoll.current = null;
+    };
+  }, [isMatchGame, matchId, slug, user?.id]);
 
   //=============================================================
   //                       MATCH ACTIONS
@@ -171,13 +205,14 @@ const Play = ({ user }) => {
 
   async function newMatch() {
     const r = await api('POST', `/games/${slug}/matches`);
-    if (r.status === 201) openMatch(r.data.id);
+    if (active.current && r.status === 201) openMatch(r.data.id);
   }
 
   async function join(id) {
     const r = await api('POST', `/matches/${id}/join`);
+    if (!active.current) return;
     if (r.status === 200) {
-      if (id === matchId) setMatch(r.data);
+      if (id === matchId) acceptMatch(r.data);
       else openMatch(id);
     } else {
       loadLobby();
@@ -190,12 +225,13 @@ const Play = ({ user }) => {
     setActionError('');
     setActing(true);
     const r = await api('POST', `/matches/${m.id}/actions/${action.name}`, { version: m.version });
+    if (!active.current) return;
     setActing(false);
     if (r.status === 200) {
-      if (matchId === m.id) setMatch(r.data);
+      if (matchId === m.id) acceptMatch(r.data);
       else loadLobby();
     } else {
-      if (r.data?.match && matchId === m.id) setMatch(r.data.match);
+      if (r.data?.match && matchId === m.id) acceptMatch(r.data.match);
       if (!matchId) loadLobby();
       // if the other player already ran it, the refreshed match no longer offers it - that is success
       if (!(r.data?.match && !r.data.match.actions?.some((a) => a.name === action.name))) {
@@ -210,6 +246,7 @@ const Play = ({ user }) => {
     setCancelError('');
     setCancelling(true);
     const r = await api('DELETE', `/matches/${m.id}`);
+    if (!active.current) return;
     setCancelling(false);
     if (r.status === 204) {
       navigate(lobbyPath);
