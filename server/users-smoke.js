@@ -79,7 +79,7 @@ test('password change requires the current password and stores a new hash', asyn
   assert.equal((await visitor('POST', '/auth/login', { name: 'FixturePlayer', password: replacement })).status, 200);
 });
 
-test('self deletion cancels matches, removes only own scores and invalidates sessions', async () => {
+test('self deletion deletes matches, removes only own scores and invalidates sessions', async () => {
   const { request, id } = await register('FixturePlayer');
   const opponent = await register('Opponent');
   const other = await register('OtherPlayer');
@@ -115,4 +115,14 @@ test('admin list returns safe profiles and score counts only to admins', async (
   assert.equal(result.data.find((u) => u.id === regular.id).scores, 2);
   assert.equal(result.data.find((u) => u.id === admin.id).scores, 0);
   assert.equal(result.data.find((u) => u.id === admin.id).role, 'admin');
+});
+
+test('the last admin cannot delete their own account', async () => {
+  const admin = await register('OnlyAdmin');
+  await User.updateOne({ _id: admin.id }, { role: 'admin' });
+  assert.equal((await admin.request('DELETE', '/users/me')).status, 409);
+  assert.notEqual(await User.findById(admin.id), null);
+  const second = await register('SecondAdmin');
+  await User.updateOne({ _id: second.id }, { role: 'admin' });
+  assert.equal((await admin.request('DELETE', '/users/me')).status, 204);
 });

@@ -7,7 +7,7 @@
 //=============================================================
 
 import mongoose from 'mongoose';
-import { removeUser } from '../utils/user_service.js';
+import { removeUser, sendRemoveError } from '../utils/user_service.js';
 import Score from '../models/score_model.js';
 import Match from '../models/match_model.js';
 
@@ -18,7 +18,8 @@ import Match from '../models/match_model.js';
 // DELETE a user, their scores and all their matches (including active matches)
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
-  if (!(await removeUser(id))) return res.status(404).json({ error: 'User not found' });
+  const result = await removeUser(id);
+  if (result !== 'deleted') return sendRemoveError(res, result);
   res.status(204).end();
 };
 
