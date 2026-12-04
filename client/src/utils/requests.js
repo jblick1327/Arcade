@@ -16,8 +16,12 @@ export function latestRequest() {
   };
 }
 
-// One request at a time, no overlapping intervals. A 4xx is terminal until
-// the owning page/bridge is recreated; 5xx and network errors back off.
+// Network errors, 5xx, 408 (timeout) and 429 (rate limited) are worth retrying later.
+export const isRetryable = (status) =>
+  status === 0 || status === 408 || status === 429 || status >= 500;
+
+// One request at a time, no overlapping intervals. Any other 4xx is terminal until
+// the owning page/bridge is recreated (onStop gets the status); retryable errors back off.
 export function startPolling({
   request,
   onResult,
@@ -25,6 +29,7 @@ export function startPolling({
   initialDelay = 0,
   initialFailures = 0,
   isDone = () => false,
+  onStop = () => {},
   visibility = document,
   schedule = setTimeout,
   cancel = clearTimeout,
@@ -70,11 +75,12 @@ export function startPolling({
     if (stopped) return;
 
     const { status } = result;
-    if (status >= 400 && status < 500) {
+    if (status >= 400 && !isRetryable(status)) {
       stop();
+      onStop(status);
       return;
     }
-    failures = status === 0 || status >= 500 ? Math.min(failures + 1, 5) : 0;
+    failures = isRetryable(status) ? Math.min(failures + 1, 5) : 0;
     if (current === generation && !visibility.hidden && status === 200) {
       onResult(result.data);
       if (isDone(result.data)) {

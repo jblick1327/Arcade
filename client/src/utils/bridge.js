@@ -24,7 +24,7 @@
 
 // import the API helper
 import { api } from './api.js';
-import { startPolling } from './requests.js';
+import { isRetryable, startPolling } from './requests.js';
 
 //=============================================================
 //                          SETTINGS
@@ -69,8 +69,8 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
   // re-fetch the match until it is finished, so the game sees the other players' moves
   function startMatchPolling(initialStatus) {
     if (stopped || poller || !matchId || latestMatch?.status === 'done') return;
-    if (initialStatus >= 400 && initialStatus < 500) return;
-    const failed = initialStatus === 0 || initialStatus >= 500;
+    if (initialStatus >= 400 && !isRetryable(initialStatus)) return;
+    const failed = isRetryable(initialStatus);
     poller = startPolling({
       request: () => api('GET', `/matches/${matchId}`),
       onResult: (match) => sawMatch(match, true),

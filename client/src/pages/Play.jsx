@@ -108,6 +108,7 @@ const PlaySession = ({ user }) => {
   const [board, setBoard] = useState([]);
   const [match, setMatch] = useState(null);
   const [lobby, setLobby] = useState([]);
+  const [lobbyStopped, setLobbyStopped] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -184,6 +185,8 @@ const PlaySession = ({ user }) => {
     const poll = startPolling({
       request: () => api('GET', `/games/${slug}/matches`),
       onResult: (data) => { if (active.current) setLobby(data); },
+      // a 401/403/404 will not fix itself, so say so instead of silently freezing the lobby
+      onStop: () => { if (active.current) setLobbyStopped(true); },
       interval: LOBBY_POLL_MS,
     });
     lobbyPoll.current = poll;
@@ -297,6 +300,11 @@ const PlaySession = ({ user }) => {
       {/* lobby - list of open matches */}
       {isMatchGame && !matchId && (
         <section>
+          {lobbyStopped && (
+            <p role="alert" className="form-error">
+              The match list stopped updating. Reload the page to try again.
+            </p>
+          )}
           {user ? (
             <p>
               <button type="button" onClick={newMatch}>

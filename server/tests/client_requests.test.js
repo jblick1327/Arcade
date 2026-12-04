@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { latestRequest, startPolling } from '../../client/src/utils/requests.js';
 
-function harness() {
+function harness(onStop) {
   let next = 0;
   const timers = new Map();
   const listeners = new Set();
@@ -23,6 +23,7 @@ function harness() {
     },
     onResult: (data) => results.push(data),
     isDone: (data) => data === 'done',
+    onStop,
     visibility,
     schedule(fn, delay) { timers.set(++next, { fn, delay }); return next; },
     cancel(id) { timers.delete(id); },
@@ -89,11 +90,25 @@ test('5xx and network errors back off and success resets the delay', async () =>
   h.poll.stop();
 });
 
-test('4xx stops polling even when visibility changes or refresh is requested', async () => {
+test('408 and 429 back off like server errors instead of stopping', async () => {
   const h = harness();
+  for (const [status, delay] of [[429, 200], [408, 400]]) {
+    const run = h.tick();
+    await h.reply(status, null);
+    await run;
+    assert.equal(h.delay(), delay);
+  }
+  assert.equal(h.listeners.size, 1);
+  h.poll.stop();
+});
+
+test('4xx stops polling even when visibility changes or refresh is requested', async () => {
+  const stops = [];
+  const h = harness((status) => stops.push(status));
   const run = h.tick();
   await h.reply(404, null);
   await run;
+  assert.deepEqual(stops, [404]);
   h.hidden(true);
   h.hidden(false);
   h.poll.refresh();
