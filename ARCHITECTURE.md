@@ -114,7 +114,7 @@ A folder with a broken `game.json` is skipped and logged with `console.warn`; it
 ## Data (server/models/)
 
 ```
-User   { name, nameLower (unique index), passwordHash, createdAt }
+User   { name, nameLower (unique index), passwordHash, role ('user' or 'admin', default 'user'), createdAt }
 Score  { user: ObjectId, game: slug string, score: Number, meta: Mixed, createdAt }      index { game, score }
 Match  { game: slug string, players: [ObjectId] (1 to maxPlayers, max 4), status: 'waiting'|'active'|'done',
          turn: 0|1|2|3, state: Mixed (default null), winner: 0|1|2|3|null, version: Number (default 0),
@@ -129,12 +129,52 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 | Request | Success | Errors |
 |---|---|---|
-| `POST /api/auth/register` `{name, password}` | `201 {id, name}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6; `409` name taken (compare case-insensitively) |
-| `POST /api/auth/login` `{name, password}` | `200 {id, name}` | `401` for any wrong name or password, same message for both |
+| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6 characters or longer than 72 UTF-8 bytes; `409` name taken (compare case-insensitively) |
+| `POST /api/auth/login` `{name, password}` | `200 {id, name, role}` | `401` for any wrong name or password, same message for both |
 | `POST /api/auth/logout` | `204` | — |
-| `GET /api/me` | `200 {user: {id, name}}` or `200 {user: null}` | — |
+| `GET /api/me` | `200 {user: {id, name, role}}` or `200 {user: null}` | — |
 
 Hash with `bcryptjs`, cost 10. Never return `passwordHash`.
+
+### User accounts
+
+Registration creates accounts; the following routes manage them. All profile responses contain `{id, name, role, createdAt}` (never a hash or normalized username).
+
+| Request | Success | Errors |
+|---|---|---|
+| `GET /api/users/me` (auth) | `200` profile | `401`, `404` |
+| `PUT /api/users/me` (auth), body `{name?, currentPassword?, newPassword?}` | `200` updated profile | `400` invalid or unknown fields; `401` no session; `403` incorrect/missing current password; `409` name taken or concurrent change |
+| `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404`; `409` you are the last admin |
+| `GET /api/users` (admin) | `200 [{id, name, role, createdAt, scores}, ...]` sorted by username; scores is the submission count | `403` |
+
+An update must supply a name or new password. New passwords use bcrypt with the current password verified first; the password limit is 72 UTF-8 bytes. Role changes are not accepted. Other sessions become unusable after deletion because authenticated routes check account existence. Password changes do not revoke other sessions. Deletion uses the same non-transactional cleanup as admin moderation (see below).
+
+The user route tests in `server/users-smoke.js` use real MongoDB and session cookies in a temporary database via `npm run test:smoke`.
+
+### Admin moderation
+
+All paths under `/api/admin` require a current database user with role `admin`. Guests, regular users and deleted or demoted accounts receive `403`, even if they still have an old session cookie. Authenticated write routes also check that the session's user still exists.
+
+| Request | Success | Errors |
+|---|---|---|
+| `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404`; `409` it is the last admin |
+| `DELETE /api/admin/scores/:id` | `204` — deletes a score | `403`, `404` |
+| `DELETE /api/admin/matches/:id` | `204` — deletes any match | `403`, `404` |
+
+Deleting an account deletes every match it played in, finished ones included, so opponents lose those wins and losses from their record. Later reads and writes of those matches return `404`. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
+
+### Statistics
+
+| Request | Success | Errors |
+|---|---|---|
+| `GET /api/stats/me` (auth) | `200 {gamesPlayed, uniqueGamesPlayed, bestScores, matchWins, matchLosses, matchDraws}` | `401` |
+| `GET /api/stats` (admin) | `200 {users, scores, matches, newUsers, mostPlayedGame}` | `403` |
+
+Personal statistics count one play per submitted score and one per completed match involving the user; waiting and active matches do not count. `uniqueGamesPlayed` is the number of distinct game slugs across those records. `bestScores` is an array of `{game, score}` rows, sorted by slug, with the best submitted score according to the game's current `scoreOrder` (lowest for ascending games, highest otherwise). For removed games with unknown score order the score is `null`. Match wins and losses use the winning player seat, including four-player matches. Draws are separate; a malformed winner is not counted as a win or loss. Empty accounts return zero counts and an empty array.
+
+Admin counts include every stored user, score and match, including unfinished matches. `newUsers` counts registrations in the previous rolling seven days. `mostPlayedGame` is `{game, plays}`, based on submitted scores plus completed matches counted once per match (not once per participant); ties use ascending game slug and no activity returns `null`.
+
+These are recorded-activity statistics, not a count of every gameplay session. Local play without submitted scores is not tracked, deleted records are not counted, and scores or match results may be client-reported under the existing game rules. Counts are live queries, not a transactional snapshot. Real MongoDB route tests in `server/stats-smoke.js` run in the existing smoke stage.
 
 ### Games and scores
 
