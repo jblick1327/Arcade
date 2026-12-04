@@ -29,9 +29,6 @@ html[data-theme='light'] {
   --rn-input-border: #d6d8ea;
   --rn-btn: linear-gradient(180deg, #7840e3 0%, #6b33d8 100%);
   --rn-pill: linear-gradient(180deg, #8752f2 0%, #7140e6 100%);
-  --rn-toggle-track: #3e3c68;
-  --rn-toggle-border: #c9c7e2;
-  --rn-toggle-moon: #c6c4dd;
   --rn-accent: #7a45ea;
 }
 
@@ -50,9 +47,6 @@ html[data-theme='dark'] {
   --rn-input-border: #464070;
   --rn-btn: linear-gradient(180deg, #8a55ec 0%, #7c47e0 100%);
   --rn-pill: linear-gradient(180deg, #8f5af5 0%, #7d48ea 100%);
-  --rn-toggle-track: #454479;
-  --rn-toggle-border: #5c5b92;
-  --rn-toggle-moon: #b9b8de;
   --rn-accent: #9b6dff;
 }
 
@@ -91,6 +85,8 @@ html[data-theme] body {
                           NAVBAR
 =============================================================*/
 .rn-root .rn-navbar {
+  /* the nav bar is sized to fit its links exactly, so it ignores the font size setting */
+  --font-scale: 1;
   height: calc(39 * var(--u));
   display: flex;
   align-items: center;
@@ -127,9 +123,11 @@ html[data-theme='dark'] .rn-root .rn-logo-dark {
 .rn-root .rn-nav-links {
   display: flex;
   list-style: none;
-  margin: 0 0 0 calc(18 * var(--u));
+  margin: 0 0 0 calc(16 * var(--u));
   padding: 0;
-  gap: calc(12.5 * var(--u));
+  /* room for six links when an admin is signed in */
+  gap: calc(9.5 * var(--u));
+  white-space: nowrap;
   font-size: calc(5.8 * var(--u));
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -145,79 +143,49 @@ html[data-theme='dark'] .rn-root .rn-logo-dark {
 
 .rn-root .rn-nav-actions {
   margin-left: auto;
+  padding-left: calc(6 * var(--u));
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: calc(2 * var(--u));
 }
 
-.rn-root .rn-theme-toggle {
-  position: relative;
-  width: calc(36 * var(--u));
-  height: calc(15.75 * var(--u));
-  padding: 0;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--rn-toggle-track);
-  border: calc(0.5 * var(--u)) solid var(--rn-toggle-border);
-  cursor: pointer;
+/* profile icon - the signed-in player's initial, links to their profile (where the light/dark
+   switch, font size and theme colour now live) */
+.rn-root .rn-profile-link {
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  color: var(--rn-link);
+  text-decoration: none;
 }
-.rn-root .rn-knob {
-  position: absolute;
-  top: 50%;
-  left: calc(0.4 * var(--u));
-  transform: translateY(-50%);
-  transition:
-    transform 0.25s ease,
-    background 0.25s ease,
-    color 0.25s ease;
-  width: calc(14.5 * var(--u));
-  height: calc(14.5 * var(--u));
+.rn-root .rn-profile-icon {
+  width: calc(15.75 * var(--u));
+  height: calc(15.75 * var(--u));
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 4px rgba(0, 0, 0, 0.25);
+  background: var(--rn-avatar-bg);
+  box-shadow: var(--rn-avatar-glow);
+  color: var(--rn-avatar-text);
   display: grid;
   place-items: center;
-  color: #4a4870;
+  font-size: calc(7.5 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  transition: transform 0.2s ease;
 }
-.rn-root .rn-knob svg {
-  width: calc(8 * var(--u));
-  height: calc(8 * var(--u));
+.rn-root .rn-profile-link:hover .rn-profile-icon,
+.rn-root .rn-profile-link.active .rn-profile-icon {
+  transform: scale(1.08);
 }
-/* dark mode - the knob slides to the right (track inner width 35u - knob 14.5u - 2 x 0.4u gap) */
-html[data-theme='dark'] .rn-root .rn-knob {
-  transform: translate(calc(19.7 * var(--u)), -50%);
-  background: #2e294e;
-  color: #e9e7f5;
-}
-
-/* the small icon on the track: moon on the right in light mode, sun on the left in dark mode */
-.rn-root .rn-track-icon {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: calc(6.5 * var(--u));
-  height: calc(6.5 * var(--u));
-  color: var(--rn-toggle-moon);
-  transition: opacity 0.25s ease;
-}
-.rn-root .rn-track-moon {
-  right: calc(4.5 * var(--u));
-}
-.rn-root .rn-track-sun {
-  left: calc(4.5 * var(--u));
-  opacity: 0;
-}
-html[data-theme='dark'] .rn-root .rn-track-moon {
-  opacity: 0;
-}
-html[data-theme='dark'] .rn-root .rn-track-sun {
-  opacity: 1;
+.rn-root .rn-profile-link:hover .rn-user-name,
+.rn-root .rn-profile-link.active .rn-user-name {
+  color: var(--rn-accent);
 }
 
-/* no sliding for people who turn animations off */
+/* no growing icon for people who turn animations off */
 @media (prefers-reduced-motion: reduce) {
-  .rn-root .rn-knob,
-  .rn-root .rn-track-icon {
+  .rn-root .rn-profile-icon {
     transition: none;
   }
 }
@@ -250,6 +218,26 @@ html[data-theme='dark'] .rn-root .rn-track-sun {
   font-weight: 600;
   color: var(--rn-link);
   margin-right: calc(3 * var(--u));
+}
+
+/* "Sign in" text link beside the Sign up pill */
+.rn-root .rn-signin-link {
+  text-decoration: none;
+}
+.rn-root .rn-signin-link:hover {
+  color: var(--rn-accent);
+}
+
+/* small "Admin" tag after an admin's name */
+.rn-root .rn-role-tag {
+  margin-left: calc(2 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(2.4 * var(--u));
+  border-radius: 999px;
+  background: var(--rn-accent);
+  color: #fff;
+  font-size: calc(4.2 * var(--u));
+  font-weight: 600;
+  vertical-align: middle;
 }
 
 /*=============================================================

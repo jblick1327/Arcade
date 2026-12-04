@@ -7,6 +7,7 @@
 //=============================================================
 
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import User from '../models/user_model.js';
 import Score from '../models/score_model.js';
 import {
@@ -16,6 +17,10 @@ import {
   NAME_PATTERN,
   BCRYPT_ROUNDS,
   validPassword,
+  AVATAR_ICONS,
+  AVATAR_COLORS,
+  MAX_AVATAR_BYTES,
+  imageType,
 } from '../utils/user_service.js';
 
 //=============================================================
@@ -74,6 +79,71 @@ export const updateSelf = async (req, res) => {
     if (error.code === 11000) return res.status(409).json({ error: 'That name is taken' });
     throw error;
   }
+};
+
+// PUT /users/me/avatar - any of:
+//   icon   one of AVATAR_ICONS, or null for the first letter of the name
+//   color  one of AVATAR_COLORS, or null for the site's theme colour
+//   photo  a data URL (data:image/png|jpeg|webp;base64,...) to upload, or null to remove the photo
+export const updateAvatar = async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length === 0 ||
+      Object.keys(body).some((key) => !['icon', 'color', 'photo'].includes(key))) {
+    return res.status(400).json({ error: 'Send icon, color and/or photo' });
+  }
+
+  const set = {};
+  const unset = {};
+  if ('icon' in body) {
+    if (body.icon !== null && !AVATAR_ICONS.includes(body.icon)) {
+      return res.status(400).json({ error: 'Unknown avatar icon' });
+    }
+    set.avatarIcon = body.icon;
+  }
+  if ('color' in body) {
+    if (body.color !== null && !AVATAR_COLORS.includes(body.color)) {
+      return res.status(400).json({ error: 'Unknown avatar colour' });
+    }
+    set.avatarColor = body.color;
+  }
+  if ('photo' in body) {
+    if (body.photo === null) {
+      unset.avatarPhoto = '';
+      set.avatarPhotoType = null;
+    } else {
+      const match = typeof body.photo === 'string' && /^data:image\/[a-z]+;base64,([A-Za-z0-9+/]+={0,2})$/.exec(body.photo);
+      const bytes = match ? Buffer.from(match[1], 'base64') : null;
+      const type = bytes && imageType(bytes);
+      if (!type) return res.status(400).json({ error: 'The photo must be a PNG, JPEG or WebP image' });
+      if (bytes.length > MAX_AVATAR_BYTES) return res.status(413).json({ error: 'That photo is too big' });
+      set.avatarPhoto = bytes;
+      set.avatarPhotoType = type;
+    }
+  }
+
+  const update = { $set: set };
+  if (Object.keys(unset).length) update.$unset = unset;
+  if (set.avatarPhotoType) update.$inc = { avatarVersion: 1 };
+  const user = await User.findByIdAndUpdate(req.userId, update, { new: true, runValidators: true });
+  if (!user) return res.status(404).json({ error: 'User not found' });
+  res.json(profile(user));
+};
+
+// GET /users/:id/avatar - a player's uploaded photo (signed-in players only, like the leaderboard)
+export const getAvatar = async (req, res) => {
+  const user = mongoose.isObjectIdOrHexString(req.params.id)
+    ? await User.findById(req.params.id).select('+avatarPhoto avatarPhotoType')
+    : null;
+  if (!user?.avatarPhoto || !user.avatarPhotoType) return res.status(404).json({ error: 'No photo' });
+
+  // the URL carries ?v=<version>, so a new upload gets a new URL and this one never changes
+  res.set({
+    'Content-Type': user.avatarPhotoType,
+    'Cache-Control': 'private, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+  });
+  res.send(user.avatarPhoto);
 };
 
 export const deleteSelf = async (req, res) => {

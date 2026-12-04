@@ -9,14 +9,23 @@ import Score from './models/score_model.js';
 import Match from './models/match_model.js';
 import userRoutes from './routes/user_routes.js';
 import adminRoutes from './routes/admin_routes.js';
+import gameRoutes from './routes/game_routes.js';
+import { listGames } from './utils/game_catalog.js';
 import { startTestApi } from './test-support/mongo_routes.js';
 
 let api;
 const password = 'fixture-user-password';
 const replacement = 'fixture-new-password';
 
+// a real 1x1 PNG, and the same bytes as the data URL the browser would send
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+const pngUrl = (bytes = PNG) => `data:image/png;base64,${bytes.toString('base64')}`;
+
 before(async () => {
-  api = await startTestApi(userRoutes, adminRoutes);
+  api = await startTestApi(userRoutes, adminRoutes, gameRoutes);
 }, { timeout: 180_000 });
 after(async () => {
   if (api) await api.stop();
@@ -44,7 +53,7 @@ test('read and update own profile without exposing private fields', async () => 
   const { request, id } = await register('FixturePlayer');
   const read = await request('GET', '/users/me');
   assert.equal(read.status, 200);
-  assert.deepEqual(Object.keys(read.data).sort(), ['createdAt', 'id', 'name', 'role']);
+  assert.deepEqual(Object.keys(read.data).sort(), ['avatar', 'createdAt', 'id', 'name', 'role']);
   assert.equal(read.data.id, id);
   assert.equal(read.data.role, 'user');
 
@@ -111,10 +120,81 @@ test('admin list returns safe profiles and score counts only to admins', async (
   const result = await admin.request('GET', '/users');
   assert.equal(result.status, 200);
   assert.equal(result.data.length, 2);
-  assert.deepEqual(Object.keys(result.data[0]).sort(), ['createdAt', 'id', 'name', 'role', 'scores']);
+  assert.deepEqual(Object.keys(result.data[0]).sort(), ['avatar', 'createdAt', 'id', 'name', 'role', 'scores']);
   assert.equal(result.data.find((u) => u.id === regular.id).scores, 2);
   assert.equal(result.data.find((u) => u.id === admin.id).scores, 0);
   assert.equal(result.data.find((u) => u.id === admin.id).role, 'admin');
+});
+
+test('avatar presets are validated and returned everywhere the user is', async () => {
+  const { request } = await register('FixturePlayer');
+  const fresh = await request('GET', '/users/me');
+  assert.deepEqual(fresh.data.avatar, { icon: null, color: null, photo: null });
+
+  assert.equal((await api.client()('PUT', '/users/me/avatar', { icon: 'alien' })).status, 401);
+  assert.equal((await request('PUT', '/users/me/avatar', {})).status, 400);
+  assert.equal((await request('PUT', '/users/me/avatar', { icon: 'not-an-icon' })).status, 400);
+  assert.equal((await request('PUT', '/users/me/avatar', { color: '#ff0000' })).status, 400);
+  assert.equal((await request('PUT', '/users/me/avatar', { icon: 'alien', role: 'admin' })).status, 400);
+
+  const set = await request('PUT', '/users/me/avatar', { icon: 'alien', color: 'teal' });
+  assert.equal(set.status, 200);
+  assert.deepEqual(set.data.avatar, { icon: 'alien', color: 'teal', photo: null });
+  assert.deepEqual((await request('GET', '/me')).data.user.avatar, set.data.avatar);
+
+  // back to the first letter on the theme colour
+  const cleared = await request('PUT', '/users/me/avatar', { icon: null, color: null });
+  assert.deepEqual(cleared.data.avatar, { icon: null, color: null, photo: null });
+});
+
+test('avatar photos are checked, served to signed-in players and can be replaced or removed', async () => {
+  const { request, id } = await register('FixturePlayer');
+  const other = await register('OtherPlayer');
+
+  // the bytes must really be an image, whatever the data URL claims
+  const fake = pngUrl(Buffer.from('<svg onload="alert(1)"></svg>'));
+  assert.equal((await request('PUT', '/users/me/avatar', { photo: fake })).status, 400);
+  assert.equal((await request('PUT', '/users/me/avatar', { photo: 'https://example.com/me.png' })).status, 400);
+  const huge = Buffer.concat([PNG, Buffer.alloc(65 * 1024)]);
+  assert.equal((await request('PUT', '/users/me/avatar', { photo: pngUrl(huge) })).status, 413);
+
+  const uploaded = await request('PUT', '/users/me/avatar', { photo: pngUrl() });
+  assert.equal(uploaded.status, 200);
+  const url = uploaded.data.avatar.photo;
+  assert.match(url, new RegExp(`^/api/users/${id}/avatar\\?v=1$`));
+  // the photo bytes are never sent with the user
+  assert.equal((await User.findById(id).lean()).avatarPhoto, undefined);
+
+  const path = url.slice('/api'.length);
+  const served = await other.request('GET', path);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get('content-type'), 'image/png');
+  assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(served.data, PNG);
+  assert.equal((await api.client()('GET', path)).status, 401);
+  assert.equal((await request('GET', `/users/${other.id}/avatar`)).status, 404);
+  assert.equal((await request('GET', '/users/not-an-id/avatar')).status, 404);
+
+  // a new upload gets a new URL, so browsers don't keep showing the old one
+  const again = await request('PUT', '/users/me/avatar', { photo: pngUrl() });
+  assert.match(again.data.avatar.photo, /\?v=2$/);
+
+  const removed = await request('PUT', '/users/me/avatar', { photo: null, icon: 'rocket' });
+  assert.deepEqual(removed.data.avatar, { icon: 'rocket', color: null, photo: null });
+  assert.equal((await request('GET', path)).status, 404);
+});
+
+test('leaderboard rows include each player\'s avatar', async () => {
+  const game = listGames().find((g) => g.mode !== 'match');
+  const { request, id } = await register('FixturePlayer');
+  await request('PUT', '/users/me/avatar', { icon: 'dragon', color: 'gold' });
+  await Score.create({ user: id, game: game.slug, score: 5 });
+
+  const board = await request('GET', `/games/${game.slug}/leaderboard`);
+  assert.equal(board.status, 200);
+  assert.deepEqual(board.data.map(({ name, score, avatar }) => ({ name, score, avatar })), [
+    { name: 'FixturePlayer', score: 5, avatar: { icon: 'dragon', color: 'gold', photo: null } },
+  ]);
 });
 
 test('the last admin cannot delete their own account', async () => {

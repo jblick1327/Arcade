@@ -10,8 +10,9 @@
 import Score from '../models/score_model.js';
 import Match from '../models/match_model.js';
 
-// import the game catalogue helpers
+// import the game catalogue helpers & the avatar details
 import { listGames, getGame } from '../utils/game_catalog.js';
+import { avatarOf } from '../utils/user_service.js';
 
 //=============================================================
 //                         SETTINGS
@@ -32,11 +33,25 @@ function findGame(req, res) {
   return game;
 }
 
-// aggregation steps that turn grouped user ids into { name, score, at } rows
+// aggregation steps that attach each grouped user id's name & avatar fields (never the photo itself)
 const withPlayerNames = [
-  { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'u' } },
-  { $project: { _id: 0, name: { $arrayElemAt: ['$u.name', 0] }, score: 1, at: 1 } },
+  {
+    $lookup: {
+      from: 'users',
+      localField: '_id',
+      foreignField: '_id',
+      as: 'u',
+      pipeline: [
+        { $project: { name: 1, avatarIcon: 1, avatarColor: 1, avatarPhotoType: 1, avatarVersion: 1 } },
+      ],
+    },
+  },
+  { $project: { _id: 0, user: { $arrayElemAt: ['$u', 0] }, score: 1, at: 1 } },
 ];
+
+// aggregation rows -> { name, score, at, avatar } (name and avatar are missing for a deleted user)
+const toLeaderboardRow = ({ user, score, at }) =>
+  user ? { name: user.name, score, at, avatar: avatarOf(user) } : { score, at };
 
 //=============================================================
 //                      REQUEST HANDLERS
@@ -107,5 +122,5 @@ export const getLeaderboard = async (req, res) => {
     ]);
   }
 
-  res.json(rows);
+  res.json(rows.map(toLeaderboardRow));
 };

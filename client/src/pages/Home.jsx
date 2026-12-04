@@ -9,6 +9,7 @@
 // import the router link & the arcade machine decoration
 import { Link, useSearchParams } from 'react-router-dom';
 import ArcadeMachine from '../components/ArcadeMachine.jsx';
+import { useSignUpPrompt } from '../components/SignUpPrompt.jsx';
 
 //=============================================================
 //                          SETTINGS
@@ -36,9 +37,12 @@ const FEATURES = [
 //=============================================================
 
 // home page - with ?dev=1 in a dev build, the games link keeps the flag so dev helpers stay on
-const Home = () => {
+// `user` is null for visitors, who are asked to make an account before browsing games
+const Home = ({ user }) => {
   const [params] = useSearchParams();
   const showDev = import.meta.env.DEV && params.get('dev') === '1';
+  const gamesLink = `/play${showDev ? '?dev=1' : ''}`;
+  const { guard, prompt } = useSignUpPrompt(user);
 
   return (
     <main className="auth-page">
@@ -51,7 +55,11 @@ const Home = () => {
             Browser games made by the REACHNID team - from quick high-score runs to online matches
             against your friends.
           </p>
-          <Link className="submit-btn home-cta" to={`/play${showDev ? '?dev=1' : ''}`}>
+          <Link
+            className="submit-btn home-cta"
+            to={gamesLink}
+            onClick={(e) => guard(e, gamesLink)}
+          >
             BROWSE GAMES
           </Link>
         </div>
@@ -67,7 +75,13 @@ const Home = () => {
 
         <div className="features-container">
           {FEATURES.map((f) => (
-            <Link className="feature-item" to={f.to} key={f.title}>
+            <Link
+              className="feature-item"
+              to={f.to}
+              key={f.title}
+              // the GAMES card goes to the same place as Browse Games, so it asks too
+              onClick={f.to === '/play' ? (e) => guard(e, f.to) : undefined}
+            >
               <div className="feature-icon">{f.icon}</div>
               <h3>{f.title}</h3>
               <p>{f.text}</p>
@@ -75,6 +89,9 @@ const Home = () => {
           ))}
         </div>
       </section>
+
+      {/* "want to make an account?" pop-up for visitors */}
+      {prompt}
     </main>
   );
 };

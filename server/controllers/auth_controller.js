@@ -19,14 +19,31 @@ import User from '../models/user_model.js';
 //=============================================================
 
 // name and password rules are shared with profile updates
-import { NAME_PATTERN, BCRYPT_ROUNDS, validPassword } from '../utils/user_service.js';
+import { NAME_PATTERN, BCRYPT_ROUNDS, validPassword, avatarOf } from '../utils/user_service.js';
 
 // the user details we send back (never the password hash)
 const publicUser = (user) => ({
   id: String(user._id),
   name: user.name,
   role: user.role === 'admin' ? 'admin' : 'user',
+  avatar: avatarOf(user),
 });
+
+//=============================================================
+//                          HELPERS
+//=============================================================
+
+// sign the user in on a brand-new session id, so a session cookie from before
+// signing in (or from another account on a shared computer) can never carry over
+function startSession(req, userId) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((error) => {
+      if (error) return reject(error);
+      req.session.userId = userId;
+      resolve();
+    });
+  });
+}
 
 //=============================================================
 //                      REQUEST HANDLERS
@@ -53,7 +70,7 @@ export const register = async (req, res) => {
       role: 'user',
       passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
     });
-    req.session.userId = String(user._id);
+    await startSession(req, String(user._id));
     res.status(201).json(publicUser(user));
   } catch (e) {
     // 11000 = duplicate key, so the name is already taken
@@ -79,13 +96,16 @@ export const login = async (req, res) => {
   }
 
   // start the session
-  req.session.userId = String(user._id);
+  await startSession(req, String(user._id));
   res.json(publicUser(user));
 };
 
-// POST log out by destroying the session
+// POST log out by destroying the session and its cookie
 export const logout = (req, res) => {
-  req.session.destroy(() => res.status(204).end());
+  req.session.destroy(() => {
+    res.clearCookie('connect.sid');
+    res.status(204).end();
+  });
 };
 
 // GET the logged-in user, or { user: null } for guests

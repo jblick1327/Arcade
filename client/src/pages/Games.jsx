@@ -17,6 +17,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 // import the API helper
 import { api } from '../utils/api.js';
 
+// import the "make an account?" pop-up for visitors
+import { useSignUpPrompt } from '../components/SignUpPrompt.jsx';
+
 //=============================================================
 //                          HELPERS
 //=============================================================
@@ -101,9 +104,11 @@ const sortGames = (games, sortBy) => {
 //=============================================================
 
 // games page - with ?dev=1 in a dev build, links keep the flag so dev helpers stay on
-const Games = () => {
+// `user` is null for visitors, who are asked to make an account before playing
+const Games = ({ user }) => {
   const [params] = useSearchParams();
   const showDev = import.meta.env.DEV && params.get('dev') === '1';
+  const { guard, prompt } = useSignUpPrompt(user);
 
   const [games, setGames] = useState(null); // null = still loading
   const [selectedGenre, setSelectedGenre] = useState('All Games');
@@ -382,20 +387,24 @@ const Games = () => {
             <div className="games-grid">
               {sortedGames.map((g) => (
                 <article className="game-card" key={g.slug}>
-                  {g.thumbnail ? (
-                    <img
-                      className="game-art"
-                      src={g.thumbnail}
-                      alt={`${g.title} preview`}
-                    />
-                  ) : (
-                    <div
-                      className="game-art game-art-blank"
-                      aria-hidden="true"
-                    >
-                      {(g.title || '?')[0]}
-                    </div>
-                  )}
+                  {/* the picture is a play button too - left out of the tab order and screen
+                      readers, since the Play button below does the same thing */}
+                  <Link
+                    className="game-art-link"
+                    to={gameLink(g.slug)}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={(e) =>
+                      guard(e, gameLink(g.slug), () => recordRecentlyPlayed(g.slug))
+                    }
+                  >
+                    {g.thumbnail ? (
+                      <img className="game-art" src={g.thumbnail} alt="" />
+                    ) : (
+                      <div className="game-art game-art-blank">{(g.title || '?')[0]}</div>
+                    )}
+                    <span className="game-art-play">▶</span>
+                  </Link>
 
                   <div className="game-details">
                     <div className="game-card-top">
@@ -433,7 +442,9 @@ const Games = () => {
                     <Link
                       className="game-button"
                       to={gameLink(g.slug)}
-                      onClick={() => recordRecentlyPlayed(g.slug)}
+                      onClick={(e) =>
+                        guard(e, gameLink(g.slug), () => recordRecentlyPlayed(g.slug))
+                      }
                     >
                       Play
                     </Link>
@@ -466,7 +477,9 @@ const Games = () => {
                 <Link
                   className="recent-play-button"
                   to={gameLink(g.slug)}
-                  onClick={() => recordRecentlyPlayed(g.slug)}
+                  onClick={(e) =>
+                    guard(e, gameLink(g.slug), () => recordRecentlyPlayed(g.slug))
+                  }
                 >
                   Play Again
                 </Link>
@@ -475,6 +488,9 @@ const Games = () => {
           </div>
         </section>
       )}
+
+      {/* "want to make an account?" pop-up for visitors */}
+      {prompt}
     </main>
   );
 };

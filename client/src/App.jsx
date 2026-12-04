@@ -8,13 +8,17 @@
 
 // import react hooks & the router
 import { useEffect, useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 
 // import the API helper
 import { api } from './utils/api.js';
 
 // import the nav bar
 import Navbar from './components/Navbar.jsx';
+
+// import the role guard & page-view tracking
+import RequireRole from './components/RequireRole.jsx';
+import { usePageTracking } from './hooks/usePageTracking.js';
 
 // import pages
 import Home from './pages/Home.jsx';
@@ -24,13 +28,16 @@ import Leaderboard from './pages/Leaderboard.jsx';
 import Auth from './pages/Auth.jsx';
 import About from './pages/About.jsx';
 import Contact from './pages/Contact.jsx';
-import Admin from './pages/Admin.jsx';
+import Dashboard from './pages/Dashboard.jsx';
+import Profile from './pages/Profile.jsx';
 
 //=============================================================
 //                         COMPONENT
 //=============================================================
 
 // root component - owns the signed-in user and passes it down to the pages
+// Visitors see Home, Games and sign in/up; users also see Leaderboard, About, Contact and
+// their Profile; admins also see the Dashboard (see utils/roles.js)
 const App = () => {
   const [user, setUser] = useState(undefined); // undefined = still loading, null = guest
 
@@ -38,6 +45,9 @@ const App = () => {
   useEffect(() => {
     api('GET', '/me').then((r) => setUser(r.data ? r.data.user : null));
   }, []);
+
+  // count page views for the dashboard, once we know who is signed in
+  usePageTracking(user !== undefined);
 
   // end the session and fall back to guest mode
   async function logout() {
@@ -63,15 +73,57 @@ const App = () => {
 
       {/* pages */}
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home user={user} />} />
         <Route path="/login" element={<Auth setUser={setUser} />} />
         <Route path="/register" element={<Auth setUser={setUser} />} />
-        <Route path="/play" element={<Games />} />
+        <Route path="/play" element={<Games user={user} />} />
         <Route path="/play/:slug" element={<Play user={user} />} />
-        <Route path="/leaderboard" element={<Leaderboard />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/admin" element={<Admin user={user} />} />
+
+        {/* signed-in users */}
+        <Route
+          path="/leaderboard"
+          element={
+            <RequireRole user={user} role="user">
+              <Leaderboard />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/about"
+          element={
+            <RequireRole user={user} role="user">
+              <About />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/contact"
+          element={
+            <RequireRole user={user} role="user">
+              <Contact user={user} />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireRole user={user} role="user">
+              <Profile user={user} setUser={setUser} />
+            </RequireRole>
+          }
+        />
+
+        {/* admins */}
+        <Route
+          path="/dashboard"
+          element={
+            <RequireRole user={user} role="admin">
+              <Dashboard user={user} />
+            </RequireRole>
+          }
+        />
+        <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+
         <Route
           path="*"
           element={
