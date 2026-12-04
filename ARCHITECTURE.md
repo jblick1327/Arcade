@@ -114,7 +114,7 @@ A folder with a broken `game.json` is skipped and logged with `console.warn`; it
 ## Data (server/models/)
 
 ```
-User   { name, nameLower (unique index), passwordHash, createdAt }
+User   { name, nameLower (unique index), passwordHash, role ('user' or 'admin', default 'user'), createdAt }
 Score  { user: ObjectId, game: slug string, score: Number, meta: Mixed, createdAt }      index { game, score }
 Match  { game: slug string, players: [ObjectId] (1 to maxPlayers, max 4), status: 'waiting'|'active'|'done',
          turn: 0|1|2|3, state: Mixed (default null), winner: 0|1|2|3|null, version: Number (default 0),
@@ -129,10 +129,10 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 | Request | Success | Errors |
 |---|---|---|
-| `POST /api/auth/register` `{name, password}` | `201 {id, name}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6; `409` name taken (compare case-insensitively) |
-| `POST /api/auth/login` `{name, password}` | `200 {id, name}` | `401` for any wrong name or password, same message for both |
+| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6; `409` name taken (compare case-insensitively) |
+| `POST /api/auth/login` `{name, password}` | `200 {id, name, role}` | `401` for any wrong name or password, same message for both |
 | `POST /api/auth/logout` | `204` | — |
-| `GET /api/me` | `200 {user: {id, name}}` or `200 {user: null}` | — |
+| `GET /api/me` | `200 {user: {id, name, role}}` or `200 {user: null}` | — |
 
 Hash with `bcryptjs`, cost 10. Never return `passwordHash`.
 
