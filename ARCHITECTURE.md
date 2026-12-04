@@ -129,7 +129,7 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 | Request | Success | Errors |
 |---|---|---|
-| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6; `409` name taken (compare case-insensitively) |
+| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6 characters or longer than 72 UTF-8 bytes; `409` name taken (compare case-insensitively) |
 | `POST /api/auth/login` `{name, password}` | `200 {id, name, role}` | `401` for any wrong name or password, same message for both |
 | `POST /api/auth/logout` | `204` | — |
 | `GET /api/me` | `200 {user: {id, name, role}}` or `200 {user: null}` | — |
@@ -144,7 +144,7 @@ Registration creates accounts; the following routes manage them. All profile res
 |---|---|---|
 | `GET /api/users/me` (auth) | `200` profile | `401`, `404` |
 | `PUT /api/users/me` (auth), body `{name?, currentPassword?, newPassword?}` | `200` updated profile | `400` invalid or unknown fields; `401` no session; `403` incorrect/missing current password; `409` name taken or concurrent change |
-| `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404` |
+| `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404`; `409` you are the last admin |
 | `GET /api/users` (admin) | `200 [{id, name, role, createdAt, scores}, ...]` sorted by username; scores is the submission count | `403` |
 
 An update must supply a name or new password. New passwords use bcrypt with the current password verified first; the password limit is 72 UTF-8 bytes. Role changes are not accepted. Other sessions become unusable after deletion because authenticated routes check account existence. Password changes do not revoke other sessions. Deletion uses the same non-transactional cleanup as admin moderation (see below).
@@ -157,11 +157,11 @@ All paths under `/api/admin` require a current database user with role `admin`. 
 
 | Request | Success | Errors |
 |---|---|---|
-| `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404` |
+| `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404`; `409` it is the last admin |
 | `DELETE /api/admin/scores/:id` | `204` — deletes a score | `403`, `404` |
 | `DELETE /api/admin/matches/:id` | `204` — deletes any match | `403`, `404` |
 
-A deleted match is cancelled for every opponent: subsequent reads and writes return `404`, and it no longer appears in the lobby or contributes wins. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
+Deleting an account deletes every match it played in, finished ones included, so opponents lose those wins and losses from their record. Later reads and writes of those matches return `404`. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
 
 ### Statistics
 

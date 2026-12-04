@@ -9,12 +9,14 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/user_model.js';
 import Score from '../models/score_model.js';
-import { profile, removeUser } from '../utils/user_service.js';
-
-// Keep the same username, minimum password length and bcrypt cost as registration.
-const NAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/;
-const MIN_PASSWORD_LENGTH = 6;
-const BCRYPT_ROUNDS = 10;
+import {
+  profile,
+  removeUser,
+  sendRemoveError,
+  NAME_PATTERN,
+  BCRYPT_ROUNDS,
+  validPassword,
+} from '../utils/user_service.js';
 
 //=============================================================
 //                      REQUEST HANDLERS
@@ -48,8 +50,7 @@ export const updateSelf = async (req, res) => {
   }
 
   if (newPassword !== undefined) {
-    if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH ||
-        Buffer.byteLength(newPassword, 'utf8') > 72) {
+    if (!validPassword(newPassword)) {
       return res.status(400).json({ error: 'Password must be at least 6 characters and at most 72 UTF-8 bytes' });
     }
     const user = await User.findById(req.userId);
@@ -76,7 +77,8 @@ export const updateSelf = async (req, res) => {
 };
 
 export const deleteSelf = async (req, res) => {
-  if (!(await removeUser(req.userId))) return res.status(404).json({ error: 'User not found' });
+  const result = await removeUser(req.userId);
+  if (result !== 'deleted') return sendRemoveError(res, result);
   await new Promise((resolve, reject) => {
     req.session.destroy((error) => (error ? reject(error) : resolve()));
   });
