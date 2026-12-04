@@ -142,11 +142,11 @@ All paths under `/api/admin` require a current database user with role `admin`. 
 
 | Request | Success | Errors |
 |---|---|---|
-| `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404` |
+| `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404`; `409` it is the last admin |
 | `DELETE /api/admin/scores/:id` | `204` — deletes a score | `403`, `404` |
 | `DELETE /api/admin/matches/:id` | `204` — deletes any match | `403`, `404` |
 
-A deleted match is cancelled for every opponent: subsequent reads and writes return `404`, and it no longer appears in the lobby or contributes wins. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
+Deleting an account deletes every match it played in, finished ones included, so opponents lose those wins and losses from their record. Later reads and writes of those matches return `404`. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
 
 ### Games and scores
 

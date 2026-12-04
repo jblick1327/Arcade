@@ -22,6 +22,13 @@ export const deleteUser = async (req, res) => {
     return res.status(404).json({ error: 'User not found' });
   }
 
+  // never remove the last admin, or nobody could reach the admin pages
+  const target = await User.findById(id);
+  if (!target) return res.status(404).json({ error: 'User not found' });
+  if (target.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
+    return res.status(409).json({ error: 'Cannot delete the last admin' });
+  }
+
   // remove the account first, so it cannot log in again
   const user = await User.findByIdAndDelete(id);
   if (!user) return res.status(404).json({ error: 'User not found' });

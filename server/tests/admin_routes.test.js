@@ -29,6 +29,8 @@ function remove(map, key) {
 }
 
 User.findById = async (key) => users.get(String(key)) || null;
+User.countDocuments = async ({ role }) =>
+  [...users.values()].filter((u) => u.role === role).length;
 User.findByIdAndDelete = async (key) => remove(users, key);
 Score.findByIdAndDelete = async (key) => remove(scores, key);
 Match.findByIdAndDelete = async (key) => remove(matches, key);
@@ -120,4 +122,12 @@ test('demoting an admin immediately revokes access without logging them out', as
   users.get(admin).role = 'user';
   assert.equal(await del(`scores/${score}`), 403);
   assert.equal(scores.has(score), true);
+});
+
+test('the last admin cannot be deleted, but another admin can', async () => {
+  assert.equal(await del(`users/${admin}`), 409);
+  assert.equal(users.has(admin), true);
+  users.get(player).role = 'admin';
+  assert.equal(await del(`users/${admin}`), 204);
+  assert.equal(users.has(admin), false);
 });
