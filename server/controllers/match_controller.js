@@ -49,6 +49,18 @@ function availableActions(match, hooks) {
     }));
 }
 
+// Log a failing hook once per match and error, not on every lobby poll.
+const loggedHookErrors = new Set();
+function logHookError(match, error) {
+  const key = `${match._id}:${error?.message}`;
+  if (loggedHookErrors.has(key)) return;
+  if (loggedHookErrors.size > 1000) loggedHookErrors.clear();
+  loggedHookErrors.add(key);
+  console.error('[match hook]', match.game, String(match._id), error);
+}
+
+const HOOK_ERROR = 'This match is blocked by a game server error.';
+
 // turn one match (or a list of matches) into the JSON the browser uses
 // `you` is the viewer's seat, or null for spectators
 async function present(docs, me) {
@@ -68,20 +80,27 @@ async function present(docs, me) {
 
   const out = await Promise.all(list.map(async (m) => {
     const seat = me ? seatOf(m, me) : -1;
+    const loaded = await hooks.get(m.game);
     let view;
-    let actions;
+    let actions = [];
     try {
-      const loaded = await hooks.get(m.game);
       if (loaded.failed) throw loaded.error;
       view = matchState(m, loaded.value);
-      // Spectators never get actions.
-      actions = seat < 0 ? [] : availableActions(m, loaded.value);
       if (!view || typeof view !== 'object') throw new Error('Invalid match view');
     } catch (error) {
-      // Do not expose a failing hook's raw state, actions or exception to the browser.
-      console.error('[match hook]', m.game, String(m._id), error);
-      view = { state: null, turn: m.turn, blocked: 'This match is blocked by a game server error.' };
-      actions = [];
+      // Do not expose a failing hook's raw state or exception to the browser.
+      logHookError(m, error);
+      view = { state: null, turn: m.turn, blocked: HOOK_ERROR };
+    }
+    // Checked separately: a game's actions are how it clears a stuck match, so a broken
+    // view must not hide them. Spectators never get actions.
+    if (seat >= 0 && !loaded.failed) {
+      try {
+        actions = availableActions(m, loaded.value);
+      } catch (error) {
+        logHookError(m, error);
+        view = { state: null, turn: m.turn, blocked: HOOK_ERROR };
+      }
     }
     return {
       id: String(m._id),
@@ -223,13 +242,18 @@ export const runAction = async (req, res) => {
   if (req.body?.version !== m.version) return sendConflict(res, m, req.userId);
 
   // find the action - only the game's own entries count (not inherited ones like toString)
-  const hooks = getGame(m.game) ? await getGameServer(m.game) : null;
-  const actions = hooks?.actions || {};
-  const action = Object.hasOwn(actions, req.params.action) ? actions[req.params.action] : null;
-
   // the game decides if the action is available, and what to save
-  const ctx = { state: m.state, status: m.status, actor };
-  const set = action?.available?.(ctx) ? action.run(ctx) : null;
+  let set;
+  try {
+    const hooks = getGame(m.game) ? await getGameServer(m.game) : null;
+    const actions = hooks?.actions || {};
+    const action = Object.hasOwn(actions, req.params.action) ? actions[req.params.action] : null;
+    const ctx = { state: m.state, status: m.status, actor };
+    set = action?.available?.(ctx) ? action.run(ctx) : null;
+  } catch (error) {
+    logHookError(m, error);
+    return sendConflict(res, m, req.userId, 'Match blocked by a game server error');
+  }
   if (!set) return sendConflict(res, m, req.userId, 'Action is not available');
 
   // save only if nobody else wrote first
@@ -275,6 +299,7 @@ export const updateMatch = async (req, res) => {
     availableActions(m, hooks);
     if (!current || typeof current !== 'object') throw new Error('Invalid match view');
   } catch (error) {
+    logHookError(m, error);
     return sendConflict(res, m, req.userId, 'Match blocked by a game server error');
   }
   if (current.blocked) return sendConflict(res, m, req.userId);

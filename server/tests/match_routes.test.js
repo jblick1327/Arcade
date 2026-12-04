@@ -130,7 +130,7 @@ before(async () => {
     validateUpdate: (prev, actor, { state, turn }) => (state % 2 === 0 ? { state, turn } : null),
     actions: { reset: { label: 'Reset', available: ({ state, status }) => {
       if (state === 'broken-action') throw new Error('fixture private exception');
-      return status === 'active' && state === 'stuck';
+      return status === 'active' && (state === 'stuck' || state === 'broken-view');
     },
       run: () => ({ state: null, turn: 0, winner: null }) } },
   };`,
@@ -421,7 +421,8 @@ test('a throwing view or action hook blocks only its own match in the lobby', as
     const row = lobby.data.find((m) => m.id === String(id));
     assert.match(row.blocked, /game server error/);
     assert.equal(row.state, null);
-    assert.deepEqual(row.actions, []);
+    // a broken view keeps the game's working actions, so the match can still be reset
+    assert.deepEqual(row.actions.map((a) => a.name), id === badView ? ['reset'] : []);
     assert.equal(row.version, 3);
     const read = await request('GET', `/matches/${id}`);
     assert.equal(read.status, 200);
@@ -430,6 +431,11 @@ test('a throwing view or action hook blocks only its own match in the lobby', as
     assert.equal(update.status, 409);
     assert.equal(docs.get(String(id)).version, 3);
   }
+  // a throwing availability check is a 409, not a server error, and writes nothing
+  const action = await request('POST', `/matches/${badAction}/actions/reset`, { version: 3 });
+  assert.equal(action.status, 409);
+  assert.match(action.data.error, /game server error/);
+  assert.equal(docs.get(String(badAction)).version, 3);
 });
 
 test('a hook import failure returns blocked matches rather than trusting writes', async () => {
@@ -443,5 +449,6 @@ test('a hook import failure returns blocked matches rather than trusting writes'
   assert.deepEqual(lobby.data[0].actions, []);
   const move = await request('PUT', `/matches/${id}`, { version: 3, state: 4, turn: 1 });
   assert.equal(move.status, 409);
+  assert.equal((await request('POST', `/matches/${id}/actions/reset`, { version: 3 })).status, 409);
   assert.equal(docs.get(String(id)).version, 3);
 });
