@@ -33,6 +33,8 @@ const fourSlug = `four-player-test-${process.pid}`;
 const fourDir = `games/${fourSlug}`;
 const hookSlug = `hook-test-${process.pid}`;
 const hookDir = `games/${hookSlug}`;
+const brokenSlug = `broken-hook-test-${process.pid}`;
+const brokenDir = `games/${brokenSlug}`;
 let docs;
 const clone = (doc) => ({ ...doc, players: [...doc.players], state: structuredClone(doc.state) });
 const matches = (doc, filter) =>
@@ -46,6 +48,15 @@ const matches = (doc, filter) =>
     return String(doc[k]) === String(v);
   });
 
+Match.find = (filter) => ({
+  sort() { return this; },
+  async limit(n) {
+    return [...docs.values()].filter((doc) => doc.game === filter.game &&
+      filter.$or.some((condition) => condition.status === doc.status &&
+        (!condition.players || doc.players.some((p) => String(p) === String(condition.players)))))
+      .slice(0, n).map(clone);
+  },
+});
 Match.findById = async (id) => {
   const d = docs.get(String(id));
   return d ? clone(d) : null;
@@ -112,12 +123,22 @@ before(async () => {
   fs.writeFileSync(
     `${hookDir}/server.js`,
     `module.exports = {
-    view: ({ state, turn }) => (state === 'stuck' ? { state, turn, blocked: 'Stuck.' } : { state, turn }),
+    view: ({ state, turn }) => {
+      if (state === 'broken-view') throw new Error('fixture private exception');
+      return state === 'stuck' ? { state, turn, blocked: 'Stuck.' } : { state, turn };
+    },
     validateUpdate: (prev, actor, { state, turn }) => (state % 2 === 0 ? { state, turn } : null),
-    actions: { reset: { label: 'Reset', available: ({ state, status }) => status === 'active' && state === 'stuck',
+    actions: { reset: { label: 'Reset', available: ({ state, status }) => {
+      if (state === 'broken-action') throw new Error('fixture private exception');
+      return status === 'active' && state === 'stuck';
+    },
       run: () => ({ state: null, turn: 0, winner: null }) } },
   };`,
   );
+  fs.mkdirSync(brokenDir);
+  fs.writeFileSync(`${brokenDir}/index.html`, '<!doctype html>');
+  fs.writeFileSync(`${brokenDir}/game.json`, JSON.stringify({ mode: 'match' }));
+  fs.writeFileSync(`${brokenDir}/server.js`, 'throw new Error("fixture private load exception");');
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
@@ -133,6 +154,7 @@ after(() => {
   server.close();
   fs.rmSync(fourDir, { recursive: true, force: true });
   fs.rmSync(hookDir, { recursive: true, force: true });
+  fs.rmSync(brokenDir, { recursive: true, force: true });
 });
 beforeEach(() => {
   docs = new Map();
@@ -381,4 +403,45 @@ test('games without a hook keep the trusting defaults, and removed games cannot 
     (await request('PUT', `/matches/${id}`, { version: 0, state: 1, turn: 1 })).status,
     404,
   );
+});
+
+test('a throwing view or action hook blocks only its own match in the lobby', async () => {
+  const good = new mongoose.Types.ObjectId();
+  const badView = new mongoose.Types.ObjectId();
+  const badAction = new mongoose.Types.ObjectId();
+  put(good, { state: 2 });
+  put(badView, { state: 'broken-view' });
+  put(badAction, { state: 'broken-action' });
+  const lobby = await request('GET', `/games/${hookSlug}/matches`);
+  assert.equal(lobby.status, 200);
+  assert.equal(lobby.data.length, 3);
+  assert.equal(lobby.data.find((m) => m.id === String(good)).state, 2);
+  assert.equal(lobby.data.find((m) => m.id === String(good)).blocked, null);
+  for (const id of [badView, badAction]) {
+    const row = lobby.data.find((m) => m.id === String(id));
+    assert.match(row.blocked, /game server error/);
+    assert.equal(row.state, null);
+    assert.deepEqual(row.actions, []);
+    assert.equal(row.version, 3);
+    const read = await request('GET', `/matches/${id}`);
+    assert.equal(read.status, 200);
+    assert.equal(read.data.blocked, row.blocked);
+    const update = await request('PUT', `/matches/${id}`, { version: 3, state: 4, turn: 1 });
+    assert.equal(update.status, 409);
+    assert.equal(docs.get(String(id)).version, 3);
+  }
+});
+
+test('a hook import failure returns blocked matches rather than trusting writes', async () => {
+  const id = new mongoose.Types.ObjectId();
+  put(id, { game: brokenSlug, state: { secret: 'fixture' } });
+  const lobby = await request('GET', `/games/${brokenSlug}/matches`);
+  assert.equal(lobby.status, 200);
+  assert.equal(lobby.data.length, 1);
+  assert.match(lobby.data[0].blocked, /game server error/);
+  assert.equal(lobby.data[0].state, null);
+  assert.deepEqual(lobby.data[0].actions, []);
+  const move = await request('PUT', `/matches/${id}`, { version: 3, state: 4, turn: 1 });
+  assert.equal(move.status, 409);
+  assert.equal(docs.get(String(id)).version, 3);
 });
