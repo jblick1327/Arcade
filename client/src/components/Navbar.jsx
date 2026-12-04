@@ -1,4 +1,5 @@
-// Navbar.jsx - REACHNID nav bar with page links, theme toggle and login status
+// Navbar.jsx - REACHNID nav bar with page links and login status (the light/dark switch and
+// other display settings are on the Profile page)
 // Author: Reachnid Group
 // Centennial College - Fall 2026
 
@@ -9,57 +10,30 @@
 // import the router links
 import { Link, NavLink } from 'react-router-dom';
 
-// import the light/dark theme hook
-import { useTheme } from '../hooks/useTheme.js';
+// import the role check & the player's avatar
+import { canSee } from '../utils/roles.js';
+import Avatar from './Avatar.jsx';
 
 //=============================================================
 //                          SETTINGS
 //=============================================================
 
-// pages shown in the nav bar
+// pages shown in the nav bar - `role` is the lowest role that sees the link
 const LINKS = [
-  { to: '/', label: 'Home' },
-  { to: '/play', label: 'Games' },
-  { to: '/leaderboard', label: 'Leaderboard' },
-  { to: '/about', label: 'About Us' },
-  { to: '/contact', label: 'Contact' },
+  { to: '/', label: 'Home', role: 'visitor' },
+  { to: '/play', label: 'Games', role: 'visitor' },
+  { to: '/leaderboard', label: 'Leaderboard', role: 'user' },
+  { to: '/about', label: 'About Us', role: 'user' },
+  { to: '/contact', label: 'Contact', role: 'user' },
+  { to: '/dashboard', label: 'Dashboard', role: 'admin' },
 ];
-
-//=============================================================
-//                           ICONS
-//=============================================================
-
-// sun - on the knob in light mode, on the track in dark mode
-const SunIcon = ({ className }) => (
-  <svg
-    className={className}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    aria-hidden="true"
-  >
-    <circle cx="12" cy="12" r="4" fill="currentColor" />
-    <path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" />
-  </svg>
-);
-
-// moon - on the knob in dark mode, on the track in light mode
-const MoonIcon = ({ className }) => (
-  <svg className={className} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" />
-  </svg>
-);
 
 //=============================================================
 //                         COMPONENT
 //=============================================================
 
-// site nav bar - `user` is null for guests or { name } when logged in, `onLogout` runs "Log out"
+// site nav bar - `user` is null for guests or { name, role } when logged in, `onLogout` runs "Log out"
 const Navbar = ({ user, onLogout }) => {
-  const [theme, toggleTheme] = useTheme();
-
   return (
     <header className="rn-root">
       <nav className="rn-navbar" aria-label="Main navigation">
@@ -71,7 +45,7 @@ const Navbar = ({ user, onLogout }) => {
 
         {/* page links */}
         <ul className="rn-nav-links">
-          {LINKS.map((l) => (
+          {LINKS.filter((l) => canSee(user, l.role)).map((l) => (
             <li key={l.to}>
               <NavLink to={l.to} end={l.to === '/'}>
                 {l.label}
@@ -81,31 +55,29 @@ const Navbar = ({ user, onLogout }) => {
         </ul>
 
         <div className="rn-nav-actions">
-          {/* light/dark switch */}
-          <button
-            type="button"
-            className="rn-theme-toggle"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          >
-            {/* the icon for the other mode sits on the track, the knob slides over it */}
-            <SunIcon className="rn-track-icon rn-track-sun" />
-            <MoonIcon className="rn-track-icon rn-track-moon" />
-            <span className="rn-knob">{theme === 'dark' ? <MoonIcon /> : <SunIcon />}</span>
-          </button>
-
-          {/* logged in: name + log out, guest: link to the sign-in page */}
+          {/* logged in: profile icon + name (link to the profile) and log out, guest: sign in & up */}
           {user ? (
             <>
-              <span className="rn-user-name">{user.name}</span>
+              <NavLink to="/profile" className="rn-profile-link" title="Your profile and settings">
+                <Avatar name={user.name} avatar={user.avatar} className="rn-profile-icon" />
+                <span className="rn-user-name">
+                  {user.name}
+                  {user.role === 'admin' && <span className="rn-role-tag">Admin</span>}
+                </span>
+              </NavLink>
               <button type="button" className="rn-pill" onClick={onLogout}>
                 Log out
               </button>
             </>
           ) : (
-            <Link to="/login" className="rn-pill">
-              Sign in
-            </Link>
+            <>
+              <Link to="/login" className="rn-user-name rn-signin-link">
+                Sign in
+              </Link>
+              <Link to="/register" className="rn-pill">
+                Sign up
+              </Link>
+            </>
           )}
         </div>
       </nav>

@@ -11,8 +11,9 @@
 // import react hooks
 import { useEffect, useState } from 'react';
 
-// import the API helper
+// import the API helper & the player avatars
 import { api } from '../utils/api.js';
+import Avatar from '../components/Avatar.jsx';
 
 //=============================================================
 //                          SETTINGS
@@ -33,22 +34,27 @@ const Leaderboard = () => {
 
   // load the game list, then show the first game
   useEffect(() => {
+    let active = true;
     api('GET', '/games').then((r) => {
+      if (!active) return;
       const list = r.status === 200 ? r.data : [];
       setGames(list);
       if (list.length) setSlug(list[0].slug);
     });
+    return () => { active = false; };
   }, []);
 
   // load the chosen game's leaderboard
   useEffect(() => {
     if (!slug) return;
-    setRows(null);
-    api('GET', `/games/${slug}/leaderboard?limit=${LIMIT}`).then((r) =>
-      setRows(r.status === 200 ? r.data : []),
-    );
+    let active = true;
+    api('GET', `/games/${slug}/leaderboard?limit=${LIMIT}`).then((r) => {
+      if (active) setRows({ slug, entries: r.status === 200 ? r.data : [] });
+    });
+    return () => { active = false; };
   }, [slug]);
 
+  const entries = rows?.slug === slug ? rows.entries : null;
   const game = games?.find((g) => g.slug === slug);
   const scoreLabel = game?.mode === 'match' ? 'Wins' : 'Best Score';
 
@@ -73,7 +79,10 @@ const Leaderboard = () => {
             <select
               className="panel-select"
               value={slug}
-              onChange={(e) => setSlug(e.target.value)}
+              onChange={(e) => {
+                setRows(null);
+                setSlug(e.target.value);
+              }}
               aria-label="Game"
             >
               {games.map((g) => (
@@ -88,9 +97,9 @@ const Leaderboard = () => {
         {/* rankings */}
         {games !== null && games.length === 0 ? (
           <p>No games yet.</p>
-        ) : rows === null ? (
+        ) : entries === null ? (
           <p>Loading…</p>
-        ) : rows.length === 0 ? (
+        ) : entries.length === 0 ? (
           <p>No scores yet - be the first!</p>
         ) : (
           <div className="table-scroll">
@@ -105,14 +114,14 @@ const Leaderboard = () => {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, i) => (
+                {entries.map((row, i) => (
                   <tr key={i}>
                     <td>
                       <span className={`rank-pill ${i === 0 ? 'first' : ''}`}>{i + 1}</span>
                     </td>
                     <td>
                       <span className="player-cell">
-                        <span className="player-avatar">{(row.name || '?')[0]}</span>
+                        <Avatar name={row.name} avatar={row.avatar} className="player-avatar" />
                         <strong>{row.name || '?'}</strong>
                       </span>
                     </td>

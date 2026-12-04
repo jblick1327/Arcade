@@ -23,16 +23,19 @@ import router from '../routes/auth_routes.js';
 //                         TEST SETUP
 //=============================================================
 
+// a new account has no avatar chosen yet: the first letter of the name on the theme colour
+const NO_AVATAR = { icon: null, color: null, photo: null };
+
 // exercise the real Express routes and session cookies without requiring MongoDB
 let users;
 let nextId;
-User.create = async ({ name, nameLower, passwordHash }) => {
+User.create = async ({ name, nameLower, passwordHash, role }) => {
   if (users.has(nameLower)) {
     const error = new Error('duplicate username');
     error.code = 11000;
     throw error;
   }
-  const user = { _id: String(++nextId), name, nameLower, passwordHash };
+  const user = { _id: String(++nextId), name, nameLower, passwordHash, role };
   users.set(nameLower, user);
   return user;
 };
@@ -88,11 +91,13 @@ test('registration hashes passwords and creates an authenticated session', async
     password: 'secret123',
   });
   assert.equal(registered.status, 201);
-  assert.deepEqual(registered.data, { id: '1', name: 'Player_1' });
+  assert.deepEqual(registered.data, { id: '1', name: 'Player_1', role: 'user', avatar: NO_AVATAR });
   const saved = users.get('player_1');
   assert.notEqual(saved.passwordHash, 'secret123');
   assert.equal(await bcrypt.compare('secret123', saved.passwordHash), true);
-  assert.deepEqual((await request('GET', '/me')).data, { user: { id: '1', name: 'Player_1' } });
+  assert.deepEqual((await request('GET', '/me')).data, {
+    user: { id: '1', name: 'Player_1', role: 'user', avatar: NO_AVATAR },
+  });
   assert.deepEqual((await request('GET', '/protected-test')).data, { userId: '1' });
 });
 
@@ -145,9 +150,44 @@ test('login, protected routes and logout enforce the session', async () => {
     password: 'secret123',
   });
   assert.equal(login.status, 200);
-  assert.deepEqual(login.data, { id: '1', name: 'PlayerThree' });
+  assert.deepEqual(login.data, { id: '1', name: 'PlayerThree', role: 'user', avatar: NO_AVATAR });
   assert.equal((await visitor('GET', '/protected-test')).status, 200);
   assert.equal((await visitor('POST', '/auth/logout')).status, 204);
   assert.deepEqual((await visitor('GET', '/me')).data, { user: null });
   assert.equal((await visitor('GET', '/protected-test')).status, 401);
+});
+
+test('the user model defaults to user and rejects unknown roles', () => {
+  const user = new User({ name: 'Example', nameLower: 'example', passwordHash: 'hash' });
+  assert.equal(user.role, 'user');
+  assert.equal(user.validateSync(), undefined);
+  user.role = 'owner';
+  assert.ok(user.validateSync().errors.role);
+});
+
+test('registration cannot grant admin privileges and role comes from the database', async () => {
+  const request = client();
+  const registered = await request('POST', '/auth/register', {
+    name: 'DemoAdmin',
+    password: 'secret123',
+    role: 'admin',
+  });
+  assert.equal(registered.status, 201);
+  assert.equal(registered.data.role, 'user');
+  const saved = users.get('demoadmin');
+  assert.equal(saved.role, 'user');
+  delete saved.role; // existing documents from before the role field
+  assert.equal((await request('GET', '/me')).data.user.role, 'user');
+
+  saved.role = 'admin';
+  assert.deepEqual((await request('GET', '/me')).data, {
+    user: { id: '1', name: 'DemoAdmin', role: 'admin', avatar: NO_AVATAR },
+  });
+  await request('POST', '/auth/logout');
+  const login = await request('POST', '/auth/login', {
+    name: 'demoadmin',
+    password: 'secret123',
+    role: 'user',
+  });
+  assert.deepEqual(login.data, { id: '1', name: 'DemoAdmin', role: 'admin', avatar: NO_AVATAR });
 });

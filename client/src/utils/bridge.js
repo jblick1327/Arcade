@@ -24,6 +24,7 @@
 
 // import the API helper
 import { api } from './api.js';
+import { isRetryable, startPolling } from './requests.js';
 
 //=============================================================
 //                          SETTINGS
@@ -45,8 +46,8 @@ const fail = (r) => ({
 // start answering SDK calls from the iframe - returns a function that stops everything
 export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMatch }) {
   let stopped = false;
-  let pollTimer = null;
-  let lastVersion = -1;
+  let poller = null;
+  let latestMatch = null;
 
   // send a message to the game (ignored once detached)
   const post = (msg) => {
@@ -58,20 +59,27 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
   // remember a newer copy of the match
   // push = also send it to the game (replies to the game's own writes already include it)
   const sawMatch = (match, push) => {
-    if (!match || match.version <= lastVersion) return;
-    lastVersion = match.version;
+    if (stopped || !match || (latestMatch && match.version <= latestMatch.version)) return;
+    latestMatch = match;
+    if (match.status === 'done') poller?.stop();
     if (push) post({ event: 'match', data: match });
     if (onMatch) onMatch(match);
   };
 
   // re-fetch the match until it is finished, so the game sees the other players' moves
-  const poll = async () => {
-    if (stopped) return;
-    const r = await api('GET', `/matches/${matchId}`);
-    if (stopped) return;
-    if (r.status === 200) sawMatch(r.data, true);
-    if (!(r.status === 200 && r.data.status === 'done')) pollTimer = setTimeout(poll, POLL_MS);
-  };
+  function startMatchPolling(initialStatus) {
+    if (stopped || poller || !matchId || latestMatch?.status === 'done') return;
+    if (initialStatus >= 400 && !isRetryable(initialStatus)) return;
+    const failed = isRetryable(initialStatus);
+    poller = startPolling({
+      request: () => api('GET', `/matches/${matchId}`),
+      onResult: (match) => sawMatch(match, true),
+      interval: POLL_MS,
+      initialDelay: failed ? POLL_MS * 2 : POLL_MS,
+      initialFailures: failed ? 1 : 0,
+      isDone: () => latestMatch?.status === 'done',
+    });
+  }
 
   // one handler per SDK method - each returns { ok, ... } and must never throw
   const handlers = {
@@ -82,11 +90,9 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
         matchId ? api('GET', `/matches/${matchId}`) : null,
       ]);
       const match = m && m.status === 200 ? m.data : null;
-      if (match) {
-        sawMatch(match, false);
-        if (!pollTimer && match.status !== 'done') pollTimer = setTimeout(poll, POLL_MS);
-      }
-      return { ok: true, user: user || null, game: g.status === 200 ? g.data : null, match };
+      if (match) sawMatch(match, false);
+      if (m) startMatchPolling(m.status);
+      return { ok: true, user: user || null, game: g.status === 200 ? g.data : null, match: latestMatch };
     },
 
     // save a score (guests can't)
@@ -94,7 +100,7 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
       if (!user) return { ok: false, reason: 'guest' };
       const r = await api('POST', `/games/${slug}/scores`, { score, meta });
       if (r.status !== 201) return fail(r);
-      if (onScore) onScore();
+      if (!stopped && onScore) onScore();
       return { ok: true };
     },
 
@@ -112,14 +118,14 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
       // saved
       if (r.status === 200) {
         sawMatch(r.data, false);
-        if (r.data.status === 'done' && onScore) onScore();
-        return { ok: true, match: r.data };
+        if (!stopped && r.data.status === 'done' && onScore) onScore();
+        return { ok: true, match: latestMatch || r.data };
       }
 
       // someone else wrote first - hand back the latest match
       if (r.status === 409 && r.data && r.data.match) {
         sawMatch(r.data.match, false);
-        return { ok: false, reason: 'conflict', match: r.data.match };
+        return { ok: false, reason: 'conflict', match: latestMatch || r.data.match };
       }
       return fail(r);
     },
@@ -145,7 +151,7 @@ export function attachBridge(iframe, { slug, user, matchId = null, onScore, onMa
   window.addEventListener('message', onMessage);
   return () => {
     stopped = true;
-    clearTimeout(pollTimer);
+    poller?.stop();
     window.removeEventListener('message', onMessage);
   };
 }

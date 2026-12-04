@@ -10,14 +10,22 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Arcade</title>
 
-    <!-- set the theme before the page draws (dark unless light was picked) - see hooks/useTheme.js -->
+    <!-- apply the saved display settings before the page draws (dark, purple and default size
+         unless picked otherwise) - keep in step with hooks/useSettings.js -->
     <script>
-      try {
-        document.documentElement.dataset.theme =
-          localStorage.getItem('reachnid-theme') === 'light' ? 'light' : 'dark';
-      } catch {
-        document.documentElement.dataset.theme = 'dark';
-      }
+      (function () {
+        var root = document.documentElement;
+        root.dataset.theme = 'dark';
+        try {
+          if (localStorage.getItem('reachnid-theme') === 'light') root.dataset.theme = 'light';
+          var accent = localStorage.getItem('reachnid-accent');
+          if (['blue', 'red', 'green', 'orange'].indexOf(accent) !== -1) root.dataset.accent = accent;
+          var scale = { small: 0.9, large: 1.12, xlarge: 1.25 }[localStorage.getItem('reachnid-font-size')];
+          if (scale) root.style.setProperty('--font-scale', scale);
+        } catch (e) {
+          // storage blocked - keep the defaults
+        }
+      })();
     </script>
   </head>
   <body>

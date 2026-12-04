@@ -1,0 +1,36 @@
+/* avatar.css - the parts every avatar shares (see components/Avatar.jsx); each place that shows
+   one sets its own size, shape and default background
+   Author: Reachnid Group
+   Centennial College - Fall 2026 */
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+/* a dark backing while a photo loads */
+.avatar.avatar-photo {
+  background: #171329;
+}
+
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* emoji read a little small next to a capital letter */
+.avatar-icon {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* the leaderboard tiles use the table's text size, which is small for an emoji */
+.player-avatar .avatar-icon {
+  font-size: 21px;
+}

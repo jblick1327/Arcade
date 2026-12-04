@@ -1,0 +1,620 @@
+/* profile.css - the player's profile page (builds on the panels in pages.css)
+   Author: Reachnid Group
+   Centennial College - Fall 2026 */
+
+/*=============================================================
+                            LAYOUT
+=============================================================*/
+
+.profile-page .content-panel + .content-panel {
+  margin-top: 22px;
+}
+
+.profile-page h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/*=============================================================
+                            SUMMARY
+=============================================================*/
+
+.profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #cbb9fb, #946dec);
+  color: #ffffff;
+  font-size: 32px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.profile-summary h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 4px;
+  font-size: 24px;
+  word-break: break-word;
+}
+
+.profile-summary p {
+  margin: 0;
+  color: #797189;
+  font-size: 14px;
+}
+
+.profile-role {
+  padding: 5px 12px;
+  font-size: 11px;
+}
+
+.profile-summary-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-summary .profile-message {
+  margin-top: 6px;
+}
+
+.profile-cancel.profile-edit-avatar {
+  margin-top: 0;
+  white-space: nowrap;
+}
+
+/*=============================================================
+                         AVATAR EDITOR
+=============================================================*/
+
+.avatar-editor {
+  display: flex;
+  gap: 32px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid #ece7f3;
+}
+
+.avatar-editor-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #89849b;
+  font-size: 12px;
+}
+
+.avatar-editor-big {
+  width: 104px;
+  height: 104px;
+  border-radius: 28px;
+  font-size: 46px;
+}
+
+.avatar-editor-options {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.avatar-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-photo-actions .profile-cancel {
+  margin-top: 0;
+}
+
+/* the upload button is a label wrapping the hidden file input */
+.avatar-upload {
+  padding: 11px 20px;
+  border-radius: 9px;
+  background: #8055e8;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.avatar-upload:hover {
+  background: #7041d7;
+}
+
+.avatar-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.avatar-choice {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #ded9eb;
+  border-radius: 12px;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
+}
+
+.avatar-choice:hover {
+  transform: translateY(-2px);
+}
+
+.avatar-choice.selected {
+  border-color: #8055e8;
+  box-shadow: 0 0 0 2px #8055e8;
+}
+
+.avatar-choice:has(input:focus-visible),
+.avatar-upload:has(input:focus-visible) {
+  outline: 2px solid #8055e8;
+  outline-offset: 2px;
+}
+
+.avatar-choice-letter {
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* colour swatches are round, with no border of their own */
+.avatar-color {
+  border-color: transparent;
+  border-radius: 50%;
+}
+
+/* "theme colour" follows whatever theme colour the viewer picked */
+.avatar-color-theme {
+  background: linear-gradient(145deg, #cbb9fb, #946dec);
+}
+
+.avatar-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-editor-actions .game-button {
+  width: auto;
+  margin-top: 0;
+  padding: 11px 24px;
+}
+
+.avatar-editor-actions .profile-cancel {
+  margin-top: 0;
+}
+
+/*=============================================================
+                        DISPLAY SETTINGS
+=============================================================*/
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 26px 32px;
+}
+
+.settings-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-group legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b4363;
+}
+
+/* the theme colour picker gets the full width */
+.settings-accent {
+  grid-column: 1 / -1;
+}
+
+/* the radio buttons stay in the page for keyboards & screen readers, just out of sight */
+.settings-group label {
+  position: relative;
+}
+
+.settings-group input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* light / dark and font size: one pill split into options */
+.settings-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #f6f3fb;
+}
+
+.settings-segmented label {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: #685785;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.settings-segmented label:hover {
+  color: #8055e8;
+}
+
+.settings-segmented label.selected {
+  background: #8055e8;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(128, 85, 232, 0.3);
+}
+
+/* theme colour: a swatch per colour */
+.settings-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-swatches label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 16px 8px 8px;
+  border: 1px solid #ded9eb;
+  border-radius: 30px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.settings-swatches label:hover {
+  border-color: #b5a9cc;
+}
+
+.settings-swatches label.selected {
+  border-color: #8055e8;
+  box-shadow: 0 0 0 2px #8055e8;
+}
+
+.settings-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+
+/* keyboard focus shows on the visible option */
+.settings-segmented label:has(input:focus-visible),
+.settings-swatches label:has(input:focus-visible) {
+  outline: 2px solid #8055e8;
+  outline-offset: 2px;
+}
+
+/*=============================================================
+                             STATS
+=============================================================*/
+
+.profile-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+  margin: 0 0 28px;
+}
+
+.profile-stats div {
+  padding: 18px;
+  border-radius: 14px;
+  background: #f6f3fb;
+}
+
+.profile-stats dt {
+  color: #7d7391;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.profile-stats dd {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-stats .profile-record {
+  font-size: 18px;
+  line-height: 1.75; /* same height as the bigger numbers beside it */
+}
+
+.profile-subheading {
+  margin-bottom: 12px !important;
+}
+
+.profile-empty {
+  margin: 0;
+  color: #797189;
+  font-size: 14px;
+}
+
+/*=============================================================
+                         SETTINGS FORMS
+=============================================================*/
+
+.profile-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 22px;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  border: 1px solid #ece7f3;
+  border-radius: 14px;
+}
+
+.profile-form h3 {
+  margin-bottom: 14px;
+}
+
+.profile-form label {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b4363;
+}
+
+.profile-form input {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid #ded9eb;
+  border-radius: 9px;
+  background: #faf8fe;
+  color: #292440;
+  font:
+    400 14px 'Poppins',
+    sans-serif;
+}
+
+.profile-form input:focus {
+  outline: none;
+  border-color: #8055e8;
+  box-shadow: 0 0 0 3px rgba(128, 85, 232, 0.15);
+}
+
+/* keep the save buttons at the bottom so both forms line up */
+.profile-form .game-button {
+  margin-top: auto;
+}
+
+.profile-form > :nth-last-child(2) {
+  margin-bottom: 18px;
+}
+
+.profile-form .game-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.profile-hint {
+  margin: 6px 0 0;
+  color: #89849b;
+  font-size: 12px;
+}
+
+.profile-message {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-message.ok {
+  color: #2f9e62;
+}
+
+.profile-message.error {
+  color: #d64545;
+}
+
+/*=============================================================
+                         DELETE ACCOUNT
+=============================================================*/
+
+.profile-danger {
+  border-color: #f1d4d4;
+}
+
+.profile-danger h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+  color: #c43c3c;
+}
+
+.profile-danger p {
+  max-width: 640px;
+  margin: 0;
+  color: #797189;
+  font-size: 14px;
+}
+
+.profile-danger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.profile-delete,
+.profile-cancel {
+  margin-top: 18px;
+  padding: 11px 20px;
+  border-radius: 9px;
+  font:
+    600 13px 'Poppins',
+    sans-serif;
+  cursor: pointer;
+}
+
+.profile-delete {
+  border: 1px solid #d64545;
+  background: transparent;
+  color: #d64545;
+}
+
+.profile-delete:hover {
+  background: #d64545;
+  color: #ffffff;
+}
+
+.profile-delete:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.profile-cancel {
+  border: 1px solid #ded9eb;
+  background: transparent;
+  color: #4b4363;
+}
+
+/*=============================================================
+                           DARK MODE
+=============================================================*/
+
+html[data-theme='dark'] .profile-summary p,
+html[data-theme='dark'] .profile-empty,
+html[data-theme='dark'] .profile-danger p,
+html[data-theme='dark'] .profile-hint {
+  color: #b5a9cc;
+}
+
+html[data-theme='dark'] .profile-stats div,
+html[data-theme='dark'] .settings-segmented {
+  background: #2e2844;
+}
+
+html[data-theme='dark'] .profile-stats dt,
+html[data-theme='dark'] .profile-form label,
+html[data-theme='dark'] .settings-group legend,
+html[data-theme='dark'] .settings-segmented label {
+  color: #c9bfe0;
+}
+
+html[data-theme='dark'] .settings-segmented label:hover {
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .settings-segmented label.selected {
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .settings-swatches label,
+html[data-theme='dark'] .avatar-choice:not(.avatar-color) {
+  border-color: #49405e;
+}
+
+html[data-theme='dark'] .avatar-editor {
+  border-top-color: #39304f;
+}
+
+html[data-theme='dark'] .avatar-editor-preview {
+  color: #b5a9cc;
+}
+
+html[data-theme='dark'] .avatar-choice.selected {
+  border-color: #b48cff;
+  box-shadow: 0 0 0 2px #b48cff;
+}
+
+html[data-theme='dark'] .settings-swatches label.selected {
+  border-color: #b48cff;
+  box-shadow: 0 0 0 2px #b48cff;
+}
+
+html[data-theme='dark'] .profile-form {
+  border-color: #39304f;
+}
+
+html[data-theme='dark'] .profile-form input {
+  background: #302a43;
+  border-color: #49405e;
+  color: #ffffff;
+}
+
+html[data-theme='dark'] .profile-message.ok {
+  color: #5fd394;
+}
+
+html[data-theme='dark'] .profile-message.error,
+html[data-theme='dark'] .profile-danger h2 {
+  color: #ff7b7b;
+}
+
+html[data-theme='dark'] .profile-danger {
+  border-color: #5a3040;
+}
+
+html[data-theme='dark'] .profile-delete {
+  border-color: #ff7b7b;
+  color: #ff7b7b;
+}
+
+html[data-theme='dark'] .profile-delete:hover {
+  background: #ff7b7b;
+  color: #211d31;
+}
+
+html[data-theme='dark'] .profile-cancel {
+  border-color: #49405e;
+  color: #c9bfe0;
+}
+
+@media (max-width: 560px) {
+  .profile-summary {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .profile-summary h2 {
+    justify-content: center;
+  }
+
+  .avatar-editor {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

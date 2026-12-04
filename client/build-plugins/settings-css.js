@@ -1,0 +1,126 @@
+// settings-css.js - Vite plugin behind the accent colour and font size settings on the Profile page
+// Author: Reachnid Group
+// Centennial College - Fall 2026
+
+// Keep writing the stylesheets with plain purple colours and px font sizes - this plugin adapts
+// them while the site is built (and in `npm run dev`), so nobody has to remember variables:
+//
+//   accent colour  every purple colour becomes  var(--acc-<colour>, <the purple>)  and each
+//                  stylesheet gets the blue / red / green / orange versions at the end, under
+//                  html[data-accent='blue'] etc. With no data-accent the page is exactly as written.
+//   font size      font-size: 13px  becomes  font-size: calc(13px * var(--font-scale, 1))
+//                  (and the size inside a `font:` shorthand). Sizes in em or % are left alone,
+//                  since they already follow their parent. Set --font-scale: 1 on an element to
+//                  keep the text inside it a fixed size (the nav bar does this).
+//
+// Colours outside the purple range (error reds, success greens, greys) are never changed.
+
+//=============================================================
+//                          IMPORTS
+//=============================================================
+
+import { COLOR_PATTERN, parseColor, printColor, rgbToOklch, oklchToRgb } from './color.js';
+
+//=============================================================
+//                          SETTINGS
+//=============================================================
+
+// OKLCH hue range that counts as "the theme purple" - the site's purples sit between 275 and 310
+const PURPLE_HUES = [270, 320];
+
+// below this chroma a colour is grey enough to leave alone
+const MIN_CHROMA = 0.012;
+
+// the purple the site is designed around (#8055e8 is hue ~292)
+const BASE_HUE = 292;
+
+// accent name -> OKLCH hue the base purple turns into
+export const ACCENT_HUES = { blue: 255, red: 25, green: 150, orange: 55 };
+
+//=============================================================
+//                          HELPERS
+//=============================================================
+
+// is this colour part of the purple theme?
+function isThemeColor(oklch) {
+  return oklch.c >= MIN_CHROMA && oklch.h >= PURPLE_HUES[0] && oklch.h <= PURPLE_HUES[1];
+}
+
+// '#8055E8' -> 'acc-8055e8', 'rgba(128, 85, 232, 0.3)' -> 'acc-8055e8-a30'
+function variableName(color) {
+  const hex = printColor({ ...color, a: null }).slice(1);
+  return color.a === null ? `acc-${hex}` : `acc-${hex}-a${String(color.a).replace('.', '')}`;
+}
+
+// the colour turned to another accent, keeping its lightness and its offset from the base hue
+function shiftColor(color, oklch, accentHue) {
+  const h = (oklch.h + accentHue - BASE_HUE + 360) % 360;
+  return printColor({ ...oklchToRgb({ ...oklch, h }), a: color.a });
+}
+
+// a font size we can scale (px / rem / calc / clamp, but not em or %, which follow the parent)
+const scalableSize = (value) =>
+  /\d(px|rem)\b|calc\(|clamp\(|min\(|max\(/.test(value) &&
+  !/\d(em|%)/.test(value.replace(/rem/g, ''));
+
+//=============================================================
+//                         TRANSFORM
+//=============================================================
+
+// rewrite one stylesheet - exported so it can be tested without Vite
+export function transformCss(css, { scaleFonts = true } = {}) {
+  const themeColors = new Map(); // variable name -> { color, oklch }
+
+  // only touch declaration values (`property: value`), never selectors like #id
+  const out = css.replace(/([\w-]+)(\s*:\s*)([^;{}]+)/g, (decl, prop, colon, value) => {
+    // a selector such as `a:hover {` also looks like `prop: value` - it has no colours or sizes
+    let next = value.replace(COLOR_PATTERN, (text) => {
+      const color = parseColor(text);
+      const oklch = rgbToOklch(color);
+      if (!isThemeColor(oklch)) return text;
+      const name = variableName(color);
+      themeColors.set(name, { color, oklch });
+      return `var(--${name}, ${text})`;
+    });
+
+    if (scaleFonts && prop === 'font-size' && scalableSize(next)) {
+      next = next.replace(
+        /^(\s*)(.*?)(\s*(?:!important)?\s*)$/s,
+        (m, lead, size, tail) => `${lead}calc(${size} * var(--font-scale, 1))${tail}`,
+      );
+    } else if (scaleFonts && prop === 'font') {
+      // shorthand like `600 13px 'Poppins', sans-serif` - scale the first px/rem size
+      next = next.replace(/\b(\d+(?:\.\d+)?(?:px|rem))\b/, 'calc($1 * var(--font-scale, 1))');
+    }
+
+    return prop + colon + next;
+  });
+
+  if (themeColors.size === 0) return out;
+
+  // the other accents: one block per colour choice, read by the var(--acc-...) above
+  const blocks = Object.entries(ACCENT_HUES).map(([accent, hue]) => {
+    const lines = [...themeColors].map(
+      ([name, { color, oklch }]) => `  --${name}: ${shiftColor(color, oklch, hue)};`,
+    );
+    return `html[data-accent='${accent}'] {\n${lines.join('\n')}\n}`;
+  });
+  return `${out}\n\n/* accent colours - generated by build-plugins/settings-css.js */\n${blocks.join('\n')}\n`;
+}
+
+//=============================================================
+//                          PLUGIN
+//=============================================================
+
+// only our own stylesheets in client/src/styles are rewritten
+export default function settingsCss() {
+  return {
+    name: 'reachnid-settings-css',
+    enforce: 'pre',
+    transform(code, id) {
+      const file = id.split('?')[0].replace(/\\/g, '/');
+      if (!/\/client\/src\/styles\/[^/]+\.css$/.test(file)) return null;
+      return { code: transformCss(code), map: null };
+    },
+  };
+}
