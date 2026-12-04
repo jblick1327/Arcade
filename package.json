@@ -11,7 +11,7 @@
     "test": "npm run test:platform && npm run test:games",
     "test:platform": "node --test \"server/**/*.test.js\"",
     "test:games": "node --test \"games/*/tests/*.cjs\"",
-    "test:smoke": "node --test server/smoke.js",
+    "test:smoke": "node --test --test-concurrency=1 server/smoke.js \"server/*-smoke.js\"",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -136,6 +136,21 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 Hash with `bcryptjs`, cost 10. Never return `passwordHash`.
 
+### User accounts
+
+Registration creates accounts; the following routes manage them. All profile responses contain `{id, name, role, createdAt}` (never a hash or normalized username).
+
+| Request | Success | Errors |
+|---|---|---|
+| `GET /api/users/me` (auth) | `200` profile | `401`, `404` |
+| `PUT /api/users/me` (auth), body `{name?, currentPassword?, newPassword?}` | `200` updated profile | `400` invalid or unknown fields; `401` no session; `403` incorrect/missing current password; `409` name taken or concurrent change |
+| `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404` |
+| `GET /api/users` (admin) | `200 [{id, name, role, createdAt, scores}, ...]` sorted by username; scores is the submission count | `403` |
+
+An update must supply a name or new password. New passwords use bcrypt with the current password verified first; the password limit is 72 UTF-8 bytes. Role changes are not accepted. Other sessions become unusable after deletion because authenticated routes check account existence. Password changes do not revoke other sessions. Deletion uses the same non-transactional cleanup as admin moderation (see below).
+
+The user route tests in `server/users-smoke.js` use real MongoDB and session cookies in a temporary database via `npm run test:smoke`.
+
 ### Admin moderation
 
 All paths under `/api/admin` require a current database user with role `admin`. Guests, regular users and deleted or demoted accounts receive `403`, even if they still have an old session cookie. Authenticated write routes also check that the session's user still exists.

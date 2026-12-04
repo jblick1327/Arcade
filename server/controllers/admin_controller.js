@@ -7,7 +7,7 @@
 //=============================================================
 
 import mongoose from 'mongoose';
-import User from '../models/user_model.js';
+import { removeUser } from '../utils/user_service.js';
 import Score from '../models/score_model.js';
 import Match from '../models/match_model.js';
 
@@ -18,16 +18,7 @@ import Match from '../models/match_model.js';
 // DELETE a user, their scores and all their matches (including active matches)
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(404).json({ error: 'User not found' });
-  }
-
-  // remove the account first, so it cannot log in again
-  const user = await User.findByIdAndDelete(id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  // matches are deleted rather than changing seat numbers or awarding an invented result
-  await Promise.all([Score.deleteMany({ user: id }), Match.deleteMany({ players: id })]);
+  if (!(await removeUser(id))) return res.status(404).json({ error: 'User not found' });
   res.status(204).end();
 };
 
