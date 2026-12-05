@@ -24,7 +24,11 @@ const MIN_PASSWORD_LENGTH = 6;
 const BCRYPT_ROUNDS = 10;
 
 // the user details we send back (never the password hash)
-const publicUser = (user) => ({ id: String(user._id), name: user.name });
+const publicUser = (user) => ({
+  id: String(user._id),
+  name: user.name,
+  role: user.role === 'admin' ? 'admin' : 'user',
+});
 
 //=============================================================
 //                      REQUEST HANDLERS
@@ -48,6 +52,7 @@ export const register = async (req, res) => {
     const user = await User.create({
       name,
       nameLower: name.toLowerCase(),
+      role: 'user',
       passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS),
     });
     req.session.userId = String(user._id);

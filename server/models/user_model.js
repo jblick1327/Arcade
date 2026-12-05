@@ -25,6 +25,9 @@ const userSchema = new Schema({
   // bcrypt hash of the password (the password itself is never stored)
   passwordHash: { type: String, required: true },
 
+  // public registration always creates a regular user
+  role: { type: String, enum: ['user', 'admin'], default: 'user', required: true },
+
   createdAt: { type: Date, default: Date.now },
 });
 

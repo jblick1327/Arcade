@@ -34,6 +34,10 @@ No database or `.env` needed: `dev:local` uses a throwaway in-memory MongoDB (do
 
 To use a persistent database instead (a local `mongod` such as `mongodb://127.0.0.1:27017/arcade`, or a free Atlas cluster), copy `.env.example` to `.env`, set `MONGODB_URI` and `SESSION_SECRET`, and run `npm run dev`.
 
+## Demo admin
+
+For a persistent demo database, set `MONGODB_URI`, `DEMO_ADMIN_NAME` and `DEMO_ADMIN_PASSWORD` in your ignored `.env` file (use a unique password of at least 12 characters, at most 72 UTF-8 bytes). Run `node server/seed-admin.js <database-name>` manually, then sign in normally. The database name argument must match the connected database; the script creates a new admin, never promotes an existing regular user or resets an existing admin's password. It does not run on startup or in PR previews. Use a dedicated demo database, not production, unless you deliberately intend to create an admin there. Never commit credentials.
+
 ## Scripts
 
 - `npm run dev:local` — Express on :3000 and Vite on :5173 on a throwaway in-memory database. Open http://localhost:5173.
