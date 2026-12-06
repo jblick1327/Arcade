@@ -16,6 +16,11 @@ import './styles/site.css';
 import './styles/reachnid.css';
 import './styles/pages.css';
 import './styles/auth.css';
+import './styles/about-admin.css';
+import './styles/dashboard.css';
+import './styles/signup-prompt.css';
+import './styles/profile.css';
+import './styles/avatar.css';
 
 //=============================================================
 //                         MOUNT APP

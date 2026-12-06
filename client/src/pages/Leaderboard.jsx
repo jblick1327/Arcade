@@ -11,8 +11,9 @@
 // import react hooks
 import { useEffect, useState } from 'react';
 
-// import the API helper
+// import the API helper & the player avatars
 import { api } from '../utils/api.js';
+import Avatar from '../components/Avatar.jsx';
 
 //=============================================================
 //                          SETTINGS
@@ -120,7 +121,7 @@ const Leaderboard = () => {
                     </td>
                     <td>
                       <span className="player-cell">
-                        <span className="player-avatar">{(row.name || '?')[0]}</span>
+                        <Avatar name={row.name} avatar={row.avatar} className="player-avatar" />
                         <strong>{row.name || '?'}</strong>
                       </span>
                     </td>

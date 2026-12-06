@@ -10,18 +10,19 @@
 import { Router } from 'express';
 const router = Router();
 
-// import auth controller
+// import auth controller & the limits on password guessing and sign-up spam
 import { register, login, logout, getMe } from '../controllers/auth_controller.js';
+import { registerLimit, loginAccountLimit, loginAddressLimit } from '../middleware/rate_limit.js';
 
 //=============================================================
 //                        AUTH ROUTES
 //=============================================================
 
 // POST register a new account
-router.post('/auth/register', register);
+router.post('/auth/register', registerLimit, register);
 
-// POST log in
-router.post('/auth/login', login);
+// POST log in (wrong passwords are limited per account and per address)
+router.post('/auth/login', loginAddressLimit, loginAccountLimit, login);
 
 // POST log out
 router.post('/auth/logout', logout);

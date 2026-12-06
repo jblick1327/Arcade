@@ -48,6 +48,10 @@
   width: 100%;
   max-width: 440px;
   justify-self: center;
+  /* stretch to the row height so the sign-in and register cards match */
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
   padding: 38px 32px;
   background: #ffffff;
   border: 1px solid #e9e4f3;
@@ -160,7 +164,9 @@
 
 .card-footer {
   text-align: center;
-  margin-top: 25px;
+  /* push the footer to the bottom of the card */
+  margin-top: auto;
+  padding-top: 25px;
   color: #89849b;
   font-size: 11px;
   line-height: 1.8;

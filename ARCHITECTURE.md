@@ -41,7 +41,8 @@ arcade/
     public/img/         REACHNID logos (light and dark)
     src/main.jsx  App.jsx
     src/components/     Navbar.jsx  ArcadeMachine.jsx
-    src/hooks/          useTheme.js (light/dark theme)
+    src/hooks/          useSettings.js (light/dark, font size, theme colour)
+    build-plugins/      settings-css.js  color.js (Vite plugin behind the theme colour and font size)
     src/pages/          Home.jsx  Games.jsx  Play.jsx  Leaderboard.jsx  Auth.jsx  About.jsx  Contact.jsx
     src/styles/         site.css  reachnid.css  pages.css  auth.css
     src/utils/          api.js  bridge.js (the site half of the SDK)
@@ -77,7 +78,11 @@ Free Render services sleep after 15 minutes without incoming traffic and can tak
 
 ### PR previews
 
-Render can deploy each pull request to its own temporary URL. Turn it on in the service's **Previews** tab: **Manual** creates a preview only for PRs with `[render preview]` in the title; **Automatic** creates one for every PR. Previews copy production's environment, including `MONGODB_URI`, so the server ignores it and starts empty on the in-memory database. A preview's data is lost whenever it sleeps or redeploys. Previews of a Free service are free, but they share the workspace's monthly Free instance hours with production.
+Keep PR previews **Off** on the production service. To set up previews, create a separate Render Blueprint from the `master` branch using `render.preview.yaml` as its **Blueprint Path**. Review the plan for a single new Free web service before applying it.
+
+The preview service uses **Manual** mode. A maintainer can request a preview using the `render-preview` label. Render also accepts `[render preview]` in a PR title, and whether outside forks can trigger a preview is unverified. New commits on a previewed PR redeploy its temporary instance until the PR closes or merges.
+
+The preview service and its PR instances run with a throwaway MongoDB. Render copies the base service's settings into new PR instances, so keep production credentials, secret files and shared environment groups off the preview service. A preview's data is lost whenever it sleeps or redeploys. The preview service and its PR instances share the workspace's 750 monthly Free instance hours with production.
 
 ## Static serving (server/server.js)
 
@@ -114,12 +119,25 @@ A folder with a broken `game.json` is skipped and logged with `console.warn`; it
 ## Data (server/models/)
 
 ```
-User   { name, nameLower (unique index), passwordHash, role ('user' or 'admin', default 'user'), createdAt }
+User   { name, nameLower (unique index), passwordHash, role ('user' or 'admin', default 'user'), createdAt,
+         avatarIcon, avatarColor (preset ids or null), avatarPhoto: Buffer (select: false), avatarPhotoType,
+         avatarVersion }
 Score  { user: ObjectId, game: slug string, score: Number, meta: Mixed, createdAt }      index { game, score }
 Match  { game: slug string, players: [ObjectId] (1 to maxPlayers, max 4), status: 'waiting'|'active'|'done',
          turn: 0|1|2|3, state: Mixed (default null), winner: 0|1|2|3|null, version: Number (default 0),
          createdAt, updatedAt }                                                         index { game, status }
+Visit  { path, role: 'visitor'|'user'|'admin' (from the session), visitor: random browser id, at }
+         index { at } with a 90-day TTL, so old page views delete themselves
+Message { name (max 100), email (max 254), message (max 2000), user: ObjectId, read: Boolean, createdAt }
+         index { createdAt: -1 } - contact form submissions, read on the Dashboard
 ```
+
+The server creates a default admin on startup when it is missing (`server/utils/default_admin.js`:
+`ReachnidAdmin` / `admin123`, or `DEFAULT_ADMIN_NAME` / `DEFAULT_ADMIN_PASSWORD`; `DEFAULT_ADMIN=off` disables it).
+A production server on a real database never creates it with the public `admin123` (it needs `DEFAULT_ADMIN_PASSWORD`),
+and warns on startup if an existing admin of that name still accepts `admin123`.
+Page access by role (visitor / user / admin) is decided in `client/src/utils/roles.js` and
+`client/src/components/RequireRole.jsx`; admin data is always checked again on the server.
 
 ## API
 
@@ -129,27 +147,35 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 | Request | Success | Errors |
 |---|---|---|
-| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6 characters or longer than 72 UTF-8 bytes; `409` name taken (compare case-insensitively) |
-| `POST /api/auth/login` `{name, password}` | `200 {id, name, role}` | `401` for any wrong name or password, same message for both |
+| `POST /api/auth/register` `{name, password}` | `201 {id, name, role, avatar}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6 characters or longer than 72 UTF-8 bytes; `409` name taken (compare case-insensitively) |
+| `POST /api/auth/login` `{name, password}` | `200 {id, name, role, avatar}` | `401` for any wrong name or password, same message for both |
 | `POST /api/auth/logout` | `204` | — |
-| `GET /api/me` | `200 {user: {id, name, role}}` or `200 {user: null}` | — |
+| `GET /api/me` | `200 {user: {id, name, role, avatar}}` or `200 {user: null}` | — |
 
 Hash with `bcryptjs`, cost 10. Never return `passwordHash`.
 
 ### User accounts
 
-Registration creates accounts; the following routes manage them. All profile responses contain `{id, name, role, createdAt}` (never a hash or normalized username).
+Registration creates accounts; the following routes manage them. All profile responses contain `{id, name, role, createdAt, avatar}` (never a hash, normalized username or photo bytes). `avatar` is `{icon, color, photo}`: `icon` and `color` are preset ids (lists in `server/utils/user_service.js` and `client/src/utils/avatars.js`) or `null` for the first letter on the theme colour; `photo` is a URL like `/api/users/<id>/avatar?v=3` or `null`, and wins over the icon when set.
 
 | Request | Success | Errors |
 |---|---|---|
 | `GET /api/users/me` (auth) | `200` profile | `401`, `404` |
 | `PUT /api/users/me` (auth), body `{name?, currentPassword?, newPassword?}` | `200` updated profile | `400` invalid or unknown fields; `401` no session; `403` incorrect/missing current password; `409` name taken or concurrent change |
+| `PUT /api/users/me/avatar` (auth), body `{icon?, color?, photo?}` | `200` updated profile; `photo` is a `data:image/...;base64,` URL to upload or `null` to remove | `400` unknown field, icon or colour, or the bytes are not PNG/JPEG/WebP (checked from the bytes, never the claimed type); `413` photo over 64 KB |
+| `GET /api/users/:id/avatar` (auth) | `200` the photo, with `nosniff` and a year-long cache (the `?v=` changes on each upload) | `401`; `404` no photo |
 | `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404`; `409` you are the last admin |
-| `GET /api/users` (admin) | `200 [{id, name, role, createdAt, scores}, ...]` sorted by username; scores is the submission count | `403` |
+| `GET /api/users` (admin) | `200 [{id, name, role, createdAt, avatar, scores}, ...]` sorted by username; scores is the submission count | `403` |
 
 An update must supply a name or new password. New passwords use bcrypt with the current password verified first; the password limit is 72 UTF-8 bytes. Role changes are not accepted. Other sessions become unusable after deletion because authenticated routes check account existence. Password changes do not revoke other sessions. Deletion uses the same non-transactional cleanup as admin moderation (see below).
 
 The user route tests in `server/users-smoke.js` use real MongoDB and session cookies in a temporary database via `npm run test:smoke`.
+
+### Contact
+
+| Request | Success | Errors |
+|---|---|---|
+| `POST /api/contact` (auth) `{name, email, message}` | `201 {ok: true}` — stored for the admins' Messages panel | `400` a field missing, too long, or a malformed email; `401`; `429` more than 5 sent in 10 minutes (rejected attempts don't count) |
 
 ### Admin moderation
 
@@ -157,8 +183,13 @@ All paths under `/api/admin` require a current database user with role `admin`. 
 
 | Request | Success | Errors |
 |---|---|---|
+| `GET /api/admin/dashboard` | `200 {generatedAt, database, breakdowns, traffic}` — collections with counts, sizes and fields; users by role, matches by status, plays by game; 30 days of views, visitors, sign-ups and plays (see `dashboard_controller.js`) | `403` |
+| `PATCH /api/admin/users/:id` | `200 {id, name, role, createdAt}` — body `{role: 'user'\|'admin'}` | `400`, `403`, `404`; `409` demoting the last admin |
 | `DELETE /api/admin/users/:id` | `204` — deletes the account and its scores and matches | `403`, `404`; `409` it is the last admin |
 | `DELETE /api/admin/scores/:id` | `204` — deletes a score | `403`, `404` |
+| `GET /api/admin/messages` | `200 [{id, name, email, message, read, createdAt, userId}, ...]` — newest 200 contact messages | `403` |
+| `PATCH /api/admin/messages/:id` | `200` the message — body `{read: true\|false}` | `400`, `403`, `404` |
+| `DELETE /api/admin/messages/:id` | `204` — deletes a message | `403`, `404` |
 | `DELETE /api/admin/matches/:id` | `204` — deletes any match | `403`, `404` |
 
 Deleting an account deletes every match it played in, finished ones included, so opponents lose those wins and losses from their record. Later reads and writes of those matches return `404`. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
@@ -168,6 +199,7 @@ Deleting an account deletes every match it played in, finished ones included, so
 | Request | Success | Errors |
 |---|---|---|
 | `GET /api/stats/me` (auth) | `200 {gamesPlayed, uniqueGamesPlayed, bestScores, matchWins, matchLosses, matchDraws}` | `401` |
+| `POST /api/visits` | `204` — body `{path, visitor}`; records a page view for the dashboard. The role comes from the session | `400` bad path or visitor id |
 | `GET /api/stats` (admin) | `200 {users, scores, matches, newUsers, mostPlayedGame}` | `403` |
 
 Personal statistics count one play per submitted score and one per completed match involving the user; waiting and active matches do not count. `uniqueGamesPlayed` is the number of distinct game slugs across those records. `bestScores` is an array of `{game, score}` rows, sorted by slug, with the best submitted score according to the game's current `scoreOrder` (lowest for ascending games, highest otherwise). For removed games with unknown score order the score is `null`. Match wins and losses use the winning player seat, including four-player matches. Draws are separate; a malformed winner is not counted as a win or loss. Empty accounts return zero counts and an empty array.
@@ -183,7 +215,7 @@ These are recorded-activity statistics, not a count of every gameplay session. L
 | `GET /api/games` | `200 [game, ...]` sorted by title | — |
 | `GET /api/games/:slug` | `200 game` | `404` |
 | `POST /api/games/:slug/scores` `{score, meta?}` (auth) | `201 {ok: true}` | `404` unknown game; `400` if `score` is not a finite number or `meta` serialises to more than 2000 characters |
-| `GET /api/games/:slug/leaderboard?limit=10` | `200 [{name, score, at}, ...]` | `404` |
+| `GET /api/games/:slug/leaderboard?limit=10` | `200 [{name, score, at, avatar}, ...]` | `404` |
 
 Leaderboard rules (limit clamped to 1–100):
 
@@ -246,7 +278,9 @@ Tests follow the same split. `npm run test:platform` (`server/**/*.test.js`) use
 
 ## Client
 
-Routes with `react-router-dom`. `App.jsx` fetches `/api/me` once, keeps `user` in state, and renders `Navbar` on every page: the REACHNID logo, links to Home, Games, Leaderboard, About Us and Contact, a light/dark theme switch (`useTheme` writes `<html data-theme>` and remembers it in `localStorage`), then either "`<name>` · Log out" or "Sign in".
+Routes with `react-router-dom`. `App.jsx` fetches `/api/me` once, keeps `user` in state, and renders `Navbar` on every page: the REACHNID logo, links to Home, Games, Leaderboard, About Us and Contact, then either a profile icon with "`<name>` · Log out" or "Sign in".
+
+Display settings live on the Profile page (`/profile`): light/dark, font size and theme colour. `useSettings` writes them onto `<html>` (`data-theme`, `data-accent`, `--font-scale`) and remembers them in `localStorage`; a small script in `index.html` applies them before the page draws. Stylesheets are still written in plain purple and px: the Vite plugin `client/build-plugins/settings-css.js` rewrites each purple colour into `var(--acc-…, <purple>)` with blue/red/green/orange versions under `html[data-accent=…]`, and multiplies px font sizes by `--font-scale` (the navbar sets it back to 1).
 
 `utils/api.js` is one function, `api(method, path, body)`, returning `{ status, data }` (same shape as `http` in `utils/bridge.js`).
 

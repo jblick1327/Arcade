@@ -23,6 +23,9 @@ import router from '../routes/auth_routes.js';
 //                         TEST SETUP
 //=============================================================
 
+// a new account has no avatar chosen yet: the first letter of the name on the theme colour
+const NO_AVATAR = { icon: null, color: null, photo: null };
+
 // exercise the real Express routes and session cookies without requiring MongoDB
 let users;
 let nextId;
@@ -88,12 +91,12 @@ test('registration hashes passwords and creates an authenticated session', async
     password: 'secret123',
   });
   assert.equal(registered.status, 201);
-  assert.deepEqual(registered.data, { id: '1', name: 'Player_1', role: 'user' });
+  assert.deepEqual(registered.data, { id: '1', name: 'Player_1', role: 'user', avatar: NO_AVATAR });
   const saved = users.get('player_1');
   assert.notEqual(saved.passwordHash, 'secret123');
   assert.equal(await bcrypt.compare('secret123', saved.passwordHash), true);
   assert.deepEqual((await request('GET', '/me')).data, {
-    user: { id: '1', name: 'Player_1', role: 'user' },
+    user: { id: '1', name: 'Player_1', role: 'user', avatar: NO_AVATAR },
   });
   assert.deepEqual((await request('GET', '/protected-test')).data, { userId: '1' });
 });
@@ -147,7 +150,7 @@ test('login, protected routes and logout enforce the session', async () => {
     password: 'secret123',
   });
   assert.equal(login.status, 200);
-  assert.deepEqual(login.data, { id: '1', name: 'PlayerThree', role: 'user' });
+  assert.deepEqual(login.data, { id: '1', name: 'PlayerThree', role: 'user', avatar: NO_AVATAR });
   assert.equal((await visitor('GET', '/protected-test')).status, 200);
   assert.equal((await visitor('POST', '/auth/logout')).status, 204);
   assert.deepEqual((await visitor('GET', '/me')).data, { user: null });
@@ -178,7 +181,7 @@ test('registration cannot grant admin privileges and role comes from the databas
 
   saved.role = 'admin';
   assert.deepEqual((await request('GET', '/me')).data, {
-    user: { id: '1', name: 'DemoAdmin', role: 'admin' },
+    user: { id: '1', name: 'DemoAdmin', role: 'admin', avatar: NO_AVATAR },
   });
   await request('POST', '/auth/logout');
   const login = await request('POST', '/auth/login', {
@@ -186,5 +189,5 @@ test('registration cannot grant admin privileges and role comes from the databas
     password: 'secret123',
     role: 'user',
   });
-  assert.deepEqual(login.data, { id: '1', name: 'DemoAdmin', role: 'admin' });
+  assert.deepEqual(login.data, { id: '1', name: 'DemoAdmin', role: 'admin', avatar: NO_AVATAR });
 });

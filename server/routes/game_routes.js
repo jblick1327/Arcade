@@ -10,8 +10,9 @@
 import { Router } from 'express';
 const router = Router();
 
-// import the login check
+// import the login check & the limit on score submissions
 import { requireAuth } from '../middleware/auth_middleware.js';
+import { scoreLimit } from '../middleware/rate_limit.js';
 
 // import game controller
 import {
@@ -32,7 +33,7 @@ router.get('/games', getAllGames);
 router.get('/games/:slug', getSingleGame);
 
 // POST a new score (must be logged in)
-router.post('/games/:slug/scores', requireAuth, submitScore);
+router.post('/games/:slug/scores', requireAuth, scoreLimit, submitScore);
 
 // GET a game's leaderboard
 router.get('/games/:slug/leaderboard', getLeaderboard);

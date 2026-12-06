@@ -51,9 +51,14 @@ export async function startTestApi(...routers) {
         });
         const setCookie = response.headers.get('set-cookie');
         if (setCookie) cookie = setCookie.split(';')[0];
+        // JSON is parsed; anything else (e.g. an avatar photo) comes back as a Buffer
+        const isJson = (response.headers.get('content-type') || '').includes('json');
         return {
           status: response.status,
-          data: response.status === 204 ? null : await response.json(),
+          headers: response.headers,
+          data: response.status === 204
+            ? null
+            : isJson ? await response.json() : Buffer.from(await response.arrayBuffer()),
         };
       };
     },

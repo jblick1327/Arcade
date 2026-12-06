@@ -1,0 +1,142 @@
+/* signup-prompt.css - the "Want to make an account?" pop-up shown to visitors
+   Author: Reachnid Group
+   Centennial College - Fall 2026 */
+
+/*=============================================================
+                          POP-UP BOX
+=============================================================*/
+
+.signup-prompt {
+  width: min(400px, calc(100% - 40px));
+  margin: auto;
+  padding: 0; /* the padding lives on the body, so a click on the <dialog> means the backdrop */
+  border: 1px solid #e9e4f3;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #292440;
+  font-family: 'Poppins', sans-serif;
+  box-shadow: 0 20px 60px rgba(43, 29, 85, 0.25);
+}
+
+.signup-prompt[open] {
+  animation: signup-prompt-in 0.2s ease-out;
+}
+
+.signup-prompt::backdrop {
+  background: rgba(20, 15, 35, 0.6);
+  backdrop-filter: blur(3px);
+}
+
+@keyframes signup-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signup-prompt[open] {
+    animation: none;
+  }
+}
+
+/*=============================================================
+                            CONTENT
+=============================================================*/
+
+.signup-prompt-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 34px 30px 26px;
+  text-align: center;
+}
+
+.signup-prompt-icon {
+  font-size: 34px;
+  line-height: 1;
+  margin-bottom: 14px;
+}
+
+.signup-prompt h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.signup-prompt-text {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: #8055e8;
+  font-weight: 600;
+}
+
+/* the create-account link reuses .submit-btn, laid out as a button */
+.signup-prompt-create {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.signup-prompt-create:hover {
+  color: #ffffff;
+}
+
+.signup-prompt-signin {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: #89849b;
+}
+
+.signup-prompt-signin a {
+  color: #8055e8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signup-prompt-signin a:hover {
+  text-decoration: underline;
+}
+
+.signup-prompt-skip {
+  margin-top: 14px;
+  padding: 6px 10px;
+  border: none;
+  background: none;
+  color: #89849b;
+  font-family: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signup-prompt-skip:hover {
+  color: #292440;
+}
+
+/*=============================================================
+                           DARK MODE
+=============================================================*/
+
+html[data-theme='dark'] .signup-prompt {
+  background: #211d31;
+  border-color: #38304e;
+  color: #ffffff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme='dark'] .signup-prompt-text,
+html[data-theme='dark'] .signup-prompt-signin a {
+  color: #b48cff;
+}
+
+html[data-theme='dark'] .signup-prompt-signin,
+html[data-theme='dark'] .signup-prompt-skip {
+  color: #aaa1c1;
+}
+
+html[data-theme='dark'] .signup-prompt-skip:hover {
+  color: #ffffff;
+}
