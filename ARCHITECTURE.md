@@ -163,6 +163,19 @@ All paths under `/api/admin` require a current database user with role `admin`. 
 
 Deleting an account deletes every match it played in, finished ones included, so opponents lose those wins and losses from their record. Later reads and writes of those matches return `404`. No result is awarded. Account deletion involves separate database operations, not a transaction; a database failure or an already-running request may leave related records behind. No filesystem game deletion or role-changing API is provided by this card.
 
+### Statistics
+
+| Request | Success | Errors |
+|---|---|---|
+| `GET /api/stats/me` (auth) | `200 {gamesPlayed, uniqueGamesPlayed, bestScores, matchWins, matchLosses, matchDraws}` | `401` |
+| `GET /api/stats` (admin) | `200 {users, scores, matches, newUsers, mostPlayedGame}` | `403` |
+
+Personal statistics count one play per submitted score and one per completed match involving the user; waiting and active matches do not count. `uniqueGamesPlayed` is the number of distinct game slugs across those records. `bestScores` is an array of `{game, score}` rows, sorted by slug, with the best submitted score according to the game's current `scoreOrder` (lowest for ascending games, highest otherwise). For removed games with unknown score order the score is `null`. Match wins and losses use the winning player seat, including four-player matches. Draws are separate; a malformed winner is not counted as a win or loss. Empty accounts return zero counts and an empty array.
+
+Admin counts include every stored user, score and match, including unfinished matches. `newUsers` counts registrations in the previous rolling seven days. `mostPlayedGame` is `{game, plays}`, based on submitted scores plus completed matches counted once per match (not once per participant); ties use ascending game slug and no activity returns `null`.
+
+These are recorded-activity statistics, not a count of every gameplay session. Local play without submitted scores is not tracked, deleted records are not counted, and scores or match results may be client-reported under the existing game rules. Counts are live queries, not a transactional snapshot. Real MongoDB route tests in `server/stats-smoke.js` run in the existing smoke stage.
+
 ### Games and scores
 
 | Request | Success | Errors |

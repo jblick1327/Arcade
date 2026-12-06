@@ -101,3 +101,14 @@ test('a player can open an online match', async () => {
   const { id } = await created.json();
   assert.equal((await call('GET', `/api/matches/${id}`)).status, 200);
 });
+
+test('statistics routes are mounted and protected on the real server', async () => {
+  const personal = await call('GET', '/api/stats/me');
+  assert.equal(personal.status, 200);
+  const stats = await personal.json();
+  assert.equal(stats.gamesPlayed, 1);
+  assert.equal(stats.uniqueGamesPlayed, 1);
+  assert.equal(stats.bestScores.length, 1);
+  assert.equal(stats.matchWins, 0);
+  assert.equal((await call('GET', '/api/stats')).status, 403);
+});
