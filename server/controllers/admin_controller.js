@@ -7,7 +7,7 @@
 //=============================================================
 
 import mongoose from 'mongoose';
-import User from '../models/user_model.js';
+import { removeUser, sendRemoveError } from '../utils/user_service.js';
 import Score from '../models/score_model.js';
 import Match from '../models/match_model.js';
 
@@ -18,23 +18,8 @@ import Match from '../models/match_model.js';
 // DELETE a user, their scores and all their matches (including active matches)
 export const deleteUser = async (req, res) => {
   const { id } = req.params;
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(404).json({ error: 'User not found' });
-  }
-
-  // never remove the last admin, or nobody could reach the admin pages
-  const target = await User.findById(id);
-  if (!target) return res.status(404).json({ error: 'User not found' });
-  if (target.role === 'admin' && (await User.countDocuments({ role: 'admin' })) <= 1) {
-    return res.status(409).json({ error: 'Cannot delete the last admin' });
-  }
-
-  // remove the account first, so it cannot log in again
-  const user = await User.findByIdAndDelete(id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-
-  // matches are deleted rather than changing seat numbers or awarding an invented result
-  await Promise.all([Score.deleteMany({ user: id }), Match.deleteMany({ players: id })]);
+  const result = await removeUser(id);
+  if (result !== 'deleted') return sendRemoveError(res, result);
   res.status(204).end();
 };
 

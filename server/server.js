@@ -23,6 +23,7 @@ import { randomBytes } from 'node:crypto';
 // import routes
 import authRoutes from './routes/auth_routes.js';
 import adminRoutes from './routes/admin_routes.js';
+import userRoutes from './routes/user_routes.js';
 import gameRoutes from './routes/game_routes.js';
 import matchRoutes from './routes/match_routes.js';
 
@@ -110,7 +111,7 @@ app.use(
 
 // use routes - everything under /api
 const api = express.Router();
-api.use(authRoutes, gameRoutes, matchRoutes, adminRoutes);
+api.use(authRoutes, gameRoutes, matchRoutes, adminRoutes, userRoutes);
 
 // any other /api path is not found
 api.use((req, res) => res.status(404).json({ error: 'Not found' }));

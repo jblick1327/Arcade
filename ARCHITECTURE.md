@@ -129,12 +129,27 @@ All bodies are JSON. Every error is `{ "error": "<short human message>" }` with 
 
 | Request | Success | Errors |
 |---|---|---|
-| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6; `409` name taken (compare case-insensitively) |
+| `POST /api/auth/register` `{name, password}` | `201 {id, name, role}` and logs in | `400` name not `^[A-Za-z0-9_]{3,20}$` or password shorter than 6 characters or longer than 72 UTF-8 bytes; `409` name taken (compare case-insensitively) |
 | `POST /api/auth/login` `{name, password}` | `200 {id, name, role}` | `401` for any wrong name or password, same message for both |
 | `POST /api/auth/logout` | `204` | — |
 | `GET /api/me` | `200 {user: {id, name, role}}` or `200 {user: null}` | — |
 
 Hash with `bcryptjs`, cost 10. Never return `passwordHash`.
+
+### User accounts
+
+Registration creates accounts; the following routes manage them. All profile responses contain `{id, name, role, createdAt}` (never a hash or normalized username).
+
+| Request | Success | Errors |
+|---|---|---|
+| `GET /api/users/me` (auth) | `200` profile | `401`, `404` |
+| `PUT /api/users/me` (auth), body `{name?, currentPassword?, newPassword?}` | `200` updated profile | `400` invalid or unknown fields; `401` no session; `403` incorrect/missing current password; `409` name taken or concurrent change |
+| `DELETE /api/users/me` (auth) | `204` removes account and related scores/matches, ends current session | `401`, `404`; `409` you are the last admin |
+| `GET /api/users` (admin) | `200 [{id, name, role, createdAt, scores}, ...]` sorted by username; scores is the submission count | `403` |
+
+An update must supply a name or new password. New passwords use bcrypt with the current password verified first; the password limit is 72 UTF-8 bytes. Role changes are not accepted. Other sessions become unusable after deletion because authenticated routes check account existence. Password changes do not revoke other sessions. Deletion uses the same non-transactional cleanup as admin moderation (see below).
+
+The user route tests in `server/users-smoke.js` use real MongoDB and session cookies in a temporary database via `npm run test:smoke`.
 
 ### Admin moderation
 
