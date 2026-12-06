@@ -88,6 +88,10 @@ Match.create = async (fields) => {
   docs.set(String(doc._id), doc);
   return clone(doc);
 };
+User.findById = async (id) => {
+  const entry = Object.entries(ids).find(([, value]) => String(value) === String(id));
+  return entry ? { _id: entry[1], name: entry[0].toUpperCase() } : null;
+};
 User.find = async () => Object.entries(ids).map(([key, _id]) => ({ _id, name: key.toUpperCase() }));
 
 function put(id, fields) {
