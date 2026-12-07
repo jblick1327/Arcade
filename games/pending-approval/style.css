@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #a7a66d; color: #282000; font: 14px Arial, sans-serif; }
+main { max-width: 800px; margin: auto; padding: 9px; border: 7px ridge #9c986f; background: repeating-linear-gradient(90deg, #c9c6a6 0 19px, #c3c0a0 19px 20px); min-height: 100vh; }
+header { background: #71742d; color: #fff5c9; border: 5px outset #b1a477; padding: 8px; }
+h1 { font: bold italic 34px "Times New Roman", serif; margin: 0; text-shadow: 2px 2px #6e351d; letter-spacing: -2px; }
+header p { margin: 3px 0; font-size: 11px; }
+.marquee { background: #e1b249; color: #562900; padding: 5px; margin: 5px 0; text-align: center; font-family: "Courier New", monospace; font-weight: bold; border: 3px dashed #846111; }
+.stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 9px; background: #ddd2ac; border: 4px groove #a49b7c; }
+.instructions { padding: 8px; margin: 5px 0; background: #d4d7a0; border: 2px dotted #6c6540; line-height: 1.35; }
+.desk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ticket { background: #ece1bd; border: 5px double #6c6540; padding: 10px; text-align: center; font-family: "Courier New", monospace; }
+#code { font-size: 42px; letter-spacing: -3px; font-weight: bold; margin: 8px 0; }
+#directive { background: #c7aa74; padding: 5px; font-weight: bold; min-height: 28px; }
+.controls { padding: 8px; border: 4px inset #bbb493; background: #b7b6a0; }
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+button { font: bold 16px "Courier New", monospace; background: #d0c6a1; color: #33280c; border: 4px outset #f0e3bc; padding: 9px; cursor: pointer; }
+button:active:not(:disabled) { border-style: inset; }
+button:disabled { color: #64604c; cursor: not-allowed; }
+button:focus-visible { outline: 3px solid #362b8b; outline-offset: 2px; }
+#queue { margin-top: 7px; min-height: 30px; }
+.progress { height: 16px; background: #ece7ce; border: 3px inset #88836a; }
+.progress span { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, #827c33 0 8px, #b6ab60 8px 10px); }
+small { font-size: 10px; }
+#message { background: #e6c09c; border: 3px ridge #a68a6c; padding: 8px; min-height: 42px; margin: 6px 0; }
+#start { display: block; margin: 4px auto; background: #d3b974; }
+#save { min-height: 16px; margin: 4px 0; text-align: center; }
+footer { text-align: center; color: #4a4329; font-size: 11px; border-top: 1px solid #797451; padding-top: 4px; }
+@media (max-width: 520px) { .desk { grid-template-columns: 1fr; } h1 { font-size: 27px; } }
