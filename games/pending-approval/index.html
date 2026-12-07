@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pending Approval</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>PENDING APPROVAL™</h1>
+        <p>Department of Redundant Departments | Internal use only | v0.0.1 FINAL (draft)</p>
+      </header>
+      <div class="marquee">ATTENTION: YOUR LEISURE TIME IS BEING PROCESSED.</div>
+      <div class="stats">
+        <div>Accepted (score): <strong id="score">0</strong></div>
+        <div>Rejected: <strong id="rejected">0</strong></div>
+        <div>Office closes in: <strong id="time">75.0</strong>s</div>
+      </div>
+      <section class="instructions">
+        <strong>Instructions (mandatory reading):</strong>
+        Match the printed form code. On every fourth form, choose the opposite code:
+        swap every uppercase I with the digit 1 and every 1 with I.
+        Wrong forms cost a point. Every third form is rejected even if correct.
+        The office closes after 75 seconds. Higher scores are marginally less bad.
+      </section>
+      <section class="desk">
+        <div class="ticket">
+          <div>FORM <span id="number">000</span> / indefinitely many</div>
+          <div id="code">---</div>
+          <div id="directive">Awaiting authorization.</div>
+        </div>
+        <div class="controls">
+          <div class="buttons" id="forms">
+            <button type="button" disabled>I-001</button>
+            <button type="button" disabled>1-001</button>
+            <button type="button" disabled>I-00I</button>
+            <button type="button" disabled>1-00I</button>
+          </div>
+          <div id="queue">No work available.</div>
+          <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+          <small>Estimated completion: estimate unavailable.</small>
+        </div>
+      </section>
+      <p id="message" role="status">Welcome. Your presence is unnecessary.</p>
+      <button type="button" id="start">Apply to begin applying</button>
+      <p id="save" role="status"></p>
+      <footer>Employee morale: not measured. | Fun sold separately (not available).</footer>
+    </main>
+    <script src="/sdk/arcade.js"></script>
+    <script src="rules.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
